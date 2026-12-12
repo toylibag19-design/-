@@ -2,1293 +2,1159 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Zombie Bus Survival — Ultimate</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Zombie Bus Survival: Raycast Edition</title>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html, body { width:100%; height:100%; overflow:hidden; background:#000; font-family:'Courier New',monospace; color:#d8d8c8; user-select:none; -webkit-user-select:none; }
-  #game { position:absolute; inset:0; }
-  canvas { display:block; }
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { background: #000; overflow: hidden; font-family: 'Courier New', monospace; color: #fff; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  
+  /* UI Overlays */
+  .ui-layer { position: absolute; inset: 0; pointer-events: none; display: none; }
+  .ui-layer.active { display: block; }
+  
+  /* HUD */
+  #hud { top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; }
+  .stat-box { background: rgba(0,0,0,0.6); padding: 5px 10px; border: 1px solid #555; border-radius: 4px; font-size: 12px; }
+  .bar { width: 100px; height: 8px; background: #333; margin-top: 4px; position: relative; }
+  .bar-fill { height: 100%; transition: width 0.2s; }
+  .hp-fill { background: #d32f2f; }
+  .stam-fill { background: #388e3c; }
+  .hunger-fill { background: #fbc02d; }
 
-  /* Mobile Controls */
-  .mobile-control { display:none; position:absolute; z-index:15; pointer-events:auto; }
-  @media (max-width: 768px), (pointer: coarse) {
-    .mobile-control { display:block; }
-    #hud .stat-label, #resources { font-size:10px; }
-    #stats, #resources { padding:6px 10px; min-width:160px; }
-    #minimap { width:120px; height:120px; }
-  }
+  /* Touch Controls */
+  #touchControls { pointer-events: auto; }
+  .joystick-zone { position: absolute; bottom: 20px; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); }
+  #stickLeft { left: 20px; }
+  #stickRight { right: 20px; display: none; /* Right side is swipe, not joystick */ }
+  .joystick-knob { position: absolute; width: 50px; height: 50px; background: rgba(255,255,255,0.4); border-radius: 50%; top: 50px; left: 50px; pointer-events: none; }
+  
+  .action-btn { position: absolute; width: 70px; height: 70px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.4); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; pointer-events: auto; active: background: rgba(255,255,255,0.4); }
+  #btnAction { bottom: 40px; right: 40px; }
+  #btnInteract { bottom: 120px; right: 30px; width: 60px; height: 60px; font-size: 18px; }
+  #btnJump { bottom: 40px; right: 120px; width: 60px; height: 60px; font-size: 18px; }
 
-  #joystickLeft { left:20px; bottom:20px; width:140px; height:140px; }
-  #joystickRight { right:20px; bottom:20px; width:140px; height:140px; }
-  .joystick-base { width:100%; height:100%; background:rgba(255,255,255,0.1); border:2px solid rgba(255,255,255,0.3); border-radius:50%; position:relative; }
-  .joystick-stick { width:50%; height:50%; background:rgba(255,255,255,0.4); border:2px solid rgba(255,255,255,0.6); border-radius:50%; position:absolute; top:25%; left:25%; transition:all 0.1s; }
+  /* Menus */
+  .menu-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; z-index: 100; }
+  .menu-screen h1 { color: #d32f2f; font-size: 32px; margin-bottom: 20px; text-shadow: 0 0 10px #f00; text-align: center; }
+  .btn { background: #333; color: #fff; border: 1px solid #666; padding: 12px 24px; margin: 8px; font-size: 16px; cursor: pointer; width: 250px; text-align: center; }
+  .btn:active { background: #555; }
+  
+  /* Inventory / Crafting */
+  #invMenu, #craftMenu, #buildMenu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(20,20,20,0.95); border: 2px solid #666; padding: 15px; width: 90%; max-width: 400px; max-height: 70vh; overflow-y: auto; pointer-events: auto; display: none; }
+  .item-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #444; cursor: pointer; }
+  .item-row:active { background: #333; }
+  
+  /* Cutscene Overlay */
+  #cutsceneOverlay { position: absolute; inset: 0; background: #000; display: none; pointer-events: none; z-index: 50; }
+  .cinematic-bars { position: absolute; left: 0; right: 0; height: 15%; background: #000; }
+  .top-bar { top: 0; }
+  .bottom-bar { bottom: 0; display: flex; align-items: center; justify-content: center; }
+  #subtitleText { color: #fff; font-size: 18px; text-align: center; text-shadow: 1px 1px 2px #000; padding: 0 20px; }
+  #speakerName { color: #fbc02d; font-weight: bold; display: block; margin-bottom: 5px; font-size: 14px; }
+  
+  /* Vignette & Effects */
+  #vignette { position: absolute; inset: 0; background: radial-gradient(circle, transparent 50%, rgba(100,0,0,0.8) 100%); opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+  #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: rgba(255,255,255,0.8); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
 
-  #mobileButtons { position:absolute; right:180px; bottom:20px; display:none; flex-direction:column; gap:10px; z-index:15; }
-  @media (max-width: 768px), (pointer: coarse) {
-    #mobileButtons { display:flex; }
-  }
-  .mobile-btn { width:70px; height:70px; background:rgba(255,255,255,0.15); border:2px solid rgba(255,255,255,0.4); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; color:rgba(255,255,255,0.8); pointer-events:auto; }
-  .mobile-btn:active { background:rgba(255,255,255,0.3); }
-
-  #hud { position:absolute; inset:0; pointer-events:none; z-index:10; }
-  #crosshair { position:absolute; left:50%; top:50%; width:14px; height:14px; transform:translate(-50%,-50%); border:1px solid rgba(220,220,200,.7); border-radius:50%; mix-blend-mode:difference; }
-  #crosshair::before, #crosshair::after { content:''; position:absolute; background:rgba(220,220,200,.7); }
-  #crosshair::before { left:50%; top:-6px; width:1px; height:4px; transform:translateX(-50%); }
-  #crosshair::after { left:50%; bottom:-6px; width:1px; height:4px; transform:translateX(-50%); }
-
-  #stats { position:absolute; left:16px; bottom:16px; background:rgba(10,10,10,.55); border:1px solid #3a3a2a; padding:10px 14px; border-radius:4px; min-width:230px; backdrop-filter:blur(4px); }
-  .bar { height:10px; background:#1a1a14; border:1px solid #2a2a20; margin:4px 0 8px; position:relative; overflow:hidden; }
-  .bar > div { height:100%; transition:width .2s; }
-  #hpBar > div { background:linear-gradient(90deg,#a02020,#e04040); }
-  #stamBar > div { background:linear-gradient(90deg,#2070a0,#40b0e0); }
-  #hungerBar > div { background:linear-gradient(90deg,#806020,#c0a040); }
-  .stat-label { font-size:11px; letter-spacing:1px; color:#b8b8a8; }
-
-  #resources { position:absolute; right:16px; bottom:16px; background:rgba(10,10,10,.55); border:1px solid #3a3a2a; padding:10px 14px; border-radius:4px; font-size:13px; backdrop-filter:blur(4px); }
-  #resources div { margin:3px 0; }
-  .res-wood { color:#c89060; }
-  .res-metal { color:#a0b0c0; }
-  .res-food { color:#d0b070; }
-  .res-ammo { color:#e0d060; }
-
-  #minimap { position:absolute; right:16px; top:16px; width:180px; height:180px; border:2px solid #3a3a2a; background:rgba(10,15,10,.7); border-radius:50%; overflow:hidden; }
-  #minimapCanvas { width:100%; height:100%; }
-
-  #hotbar { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); display:flex; gap:6px; }
-  .slot { width:52px; height:52px; background:rgba(10,10,10,.6); border:1px solid #3a3a2a; display:flex; align-items:center; justify-content:center; font-size:10px; text-align:center; position:relative; backdrop-filter:blur(4px); }
-  .slot.active { border-color:#c0a060; box-shadow:0 0 8px rgba(200,160,80,.5); }
-  .slot .key { position:absolute; top:2px; left:4px; font-size:9px; color:#888; }
-
-  #msg { position:absolute; left:50%; top:20%; transform:translateX(-50%); background:rgba(0,0,0,.7); border:1px solid #604020; padding:10px 20px; border-radius:4px; font-size:14px; opacity:0; transition:opacity .3s; pointer-events:none; max-width:500px; text-align:center; }
-  #msg.show { opacity:1; }
-
-  #prompt { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); background:rgba(0,0,0,.6); border:1px solid #505030; padding:6px 14px; border-radius:4px; font-size:13px; display:none; }
-
-  .menu { position:absolute; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:50; pointer-events:auto; }
-  .menu.show { display:flex; }
-  .panel { background:#151510; border:1px solid #4a3a20; padding:24px; border-radius:6px; max-width:720px; width:90%; max-height:85vh; overflow-y:auto; }
-  .panel h2 { color:#d0a060; letter-spacing:3px; margin-bottom:14px; border-bottom:1px solid #3a2a18; padding-bottom:8px; }
-  .panel h3 { color:#b09060; margin:14px 0 8px; font-size:14px; letter-spacing:2px; }
-  .craft-item, .trade-item { display:flex; justify-content:space-between; align-items:center; padding:8px; margin:4px 0; background:#1e1e18; border:1px solid #2a2a20; border-radius:3px; cursor:pointer; transition:background .15s; }
-  .craft-item:hover, .trade-item:hover { background:#2a2a20; border-color:#604020; }
-  .craft-item.disabled { opacity:.4; cursor:not-allowed; }
-  .craft-cost { font-size:11px; color:#a0a090; }
-  .btn { background:#3a2a18; border:1px solid #604020; color:#e0c080; padding:10px 20px; cursor:pointer; letter-spacing:2px; font-family:inherit; margin-top:10px; font-size:14px; transition:all 0.2s; }
-  .btn:hover { background:#503820; transform:scale(1.05); }
-
-  #mainMenu { z-index:100; background:linear-gradient(135deg, #0a0a0a 0%, #1a0a0a 100%); }
-  #mainMenu .panel { text-align:center; background:rgba(20,10,10,0.9); border:2px solid #604020; }
-  #mainMenu h1 { color:#c03030; font-size:48px; letter-spacing:8px; margin-bottom:10px; text-shadow:0 0 30px rgba(200,40,40,.6); animation:pulse 2s infinite; }
-  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.8; } }
-  #mainMenu p { color:#a0a090; margin:10px 0; line-height:1.6; }
-  .menu-btn { display:block; width:100%; padding:15px; margin:10px 0; background:linear-gradient(135deg, #3a2a18, #503820); border:2px solid #604020; color:#e0c080; cursor:pointer; letter-spacing:3px; font-family:inherit; font-size:16px; transition:all 0.3s; }
-  .menu-btn:hover { background:linear-gradient(135deg, #503820, #604828); transform:translateY(-2px); box-shadow:0 5px 15px rgba(200,160,80,.3); }
-
-  #startMenu { z-index:100; }
-  #startMenu .panel { text-align:center; }
-  #startMenu h1 { color:#c03030; font-size:38px; letter-spacing:6px; margin-bottom:10px; text-shadow:0 0 20px rgba(200,40,40,.5); }
-
-  #deathScreen { z-index:90; }
-  #deathScreen .panel { text-align:center; }
-  #deathScreen h1 { color:#a02020; font-size:48px; letter-spacing:8px; }
-
-  #buildMode { position:absolute; left:16px; top:16px; background:rgba(10,10,10,.7); border:1px solid #604020; padding:8px 14px; border-radius:4px; display:none; font-size:12px; backdrop-filter:blur(4px); }
-  #buildMode.show { display:block; }
-  #buildMode .current { color:#e0c080; font-size:14px; }
-
-  #story { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:rgba(20,15,10,.95); border:1px solid #604020; padding:30px; max-width:500px; display:none; z-index:60; pointer-events:auto; }
-  #story.show { display:block; }
-  #story h3 { color:#d0a060; margin-bottom:12px; letter-spacing:2px; }
-  #story p { line-height:1.7; color:#c8c0a8; font-style:italic; }
-
-  #dayIndicator { position:absolute; left:50%; top:16px; transform:translateX(-50%); background:rgba(10,10,10,.6); border:1px solid #3a3a2a; padding:6px 14px; border-radius:4px; font-size:12px; letter-spacing:2px; backdrop-filter:blur(4px); }
-
-  #bloodOverlay { position:absolute; inset:0; pointer-events:none; z-index:5; opacity:0; background:radial-gradient(ellipse at center, transparent 40%, rgba(180,0,0,.6) 100%); transition:opacity .3s; }
-  #bloodOverlay.show { opacity:1; }
-
-  #vignette { position:absolute; inset:0; pointer-events:none; z-index:4; background:radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.5) 100%); }
-
-  #loading { position:absolute; inset:0; background:#000; display:flex; align-items:center; justify-content:center; z-index:200; flex-direction:column; }
-  #loading h2 { color:#c03030; letter-spacing:4px; margin-bottom:20px; }
-  #loading .bar { width:300px; height:6px; background:#1a1a14; border:1px solid #3a2a18; }
-  #loading .bar > div { height:100%; background:linear-gradient(90deg,#c03030,#e06040); width:0%; transition:width .3s; }
-  #loading p { color:#706050; font-size:11px; margin-top:10px; letter-spacing:2px; }
+  /* Notifications */
+  #notify { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 4px; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; }
 </style>
 </head>
 <body>
-<div id="game"></div>
+
+<canvas id="gameCanvas"></canvas>
+
 <div id="vignette"></div>
-<div id="bloodOverlay"></div>
+<div id="crosshair"></div>
+<div id="notify"></div>
 
-<!-- Mobile Controls -->
-<div id="joystickLeft" class="mobile-control">
-  <div class="joystick-base">
-    <div class="joystick-stick" id="stickLeft"></div>
+<!-- HUD -->
+<div id="hud" class="ui-layer">
+  <div class="stat-box">
+    <div>ЗДОРОВЬЕ</div><div class="bar"><div class="bar-fill hp-fill" id="hpBar" style="width:100%"></div></div>
+    <div>ВЫНОСЛИВОСТЬ</div><div class="bar"><div class="bar-fill stam-fill" id="stamBar" style="width:100%"></div></div>
+    <div>ГОЛОД</div><div class="bar"><div class="bar-fill hunger-fill" id="hungerBar" style="width:100%"></div></div>
+    <div id="timeDisplay" style="margin-top:5px; color:#aaa;">12:00</div>
   </div>
-</div>
-<div id="joystickRight" class="mobile-control">
-  <div class="joystick-base">
-    <div class="joystick-stick" id="stickRight"></div>
-  </div>
-</div>
-<div id="mobileButtons">
-  <div class="mobile-btn" id="btnAttack">⚔️</div>
-  <div class="mobile-btn" id="btnInteract">🔍</div>
-  <div class="mobile-btn" id="btnJump">⬆️</div>
-</div>
-
-<div id="hud">
-  <div id="crosshair"></div>
-  <div id="dayIndicator">ДЕНЬ 1 — 06:00</div>
-  <div id="minimap"><canvas id="minimapCanvas" width="180" height="180"></canvas></div>
-  <div id="stats">
-    <div class="stat-label">ЗДОРОВЬЕ</div>
-    <div class="bar" id="hpBar"><div style="width:100%"></div></div>
-    <div class="stat-label">ВЫНОСЛИВОСТЬ</div>
-    <div class="bar" id="stamBar"><div style="width:100%"></div></div>
-    <div class="stat-label">ГОЛОД</div>
-    <div class="bar" id="hungerBar"><div style="width:100%"></div></div>
-  </div>
-  <div id="resources">
-    <div class="res-wood">🪵 Доски: <span id="resWood">0</span></div>
-    <div class="res-metal">⚙️ Металл: <span id="resMetal">0</span></div>
-    <div class="res-food">🍖 Еда: <span id="resFood">3</span></div>
-    <div class="res-ammo">🔫 Патроны: <span id="resAmmo">0</span></div>
-  </div>
-  <div id="hotbar"></div>
-  <div id="msg"></div>
-  <div id="prompt"></div>
-  <div id="buildMode">
-    <div>РЕЖИМ СТРОИТЕЛЬСТВА</div>
-    <div class="current" id="buildCurrent">Стена</div>
-    <div style="font-size:10px;color:#888;margin-top:4px;">[Q] сменить · [R] повернуть · [ЛКМ] поставить · [B] выйти</div>
+  <div class="stat-box" style="text-align:right;">
+    <div id="weaponName">Кулаки</div>
+    <div id="ammoCount" style="color:#fbc02d;"></div>
+    <div style="margin-top:5px; font-size:10px; color:#aaa;">[Инвентарь: Тап сверху]</div>
   </div>
 </div>
 
-<div id="loading">
-  <h2>ЗАГРУЗКА МИРА</h2>
-  <div class="bar"><div id="loadBar"></div></div>
-  <p id="loadText">Инициализация...</p>
+<!-- Touch Controls -->
+<div id="touchControls" class="ui-layer">
+  <div id="stickLeft" class="joystick-zone"><div class="joystick-knob" id="knobLeft"></div></div>
+  <div id="btnAction" class="action-btn">⚔️</div>
+  <div id="btnInteract" class="action-btn">🔍</div>
+  <div id="btnJump" class="action-btn">⬆️</div>
 </div>
 
-<div id="mainMenu" class="menu show">
-  <div class="panel">
-    <h1>ZOMBIE BUS</h1>
-    <p style="color:#c03030;letter-spacing:4px;font-size:18px;">ULTIMATE EDITION</p>
-    <p style="margin:30px 0;">Выбери режим игры</p>
-    <button class="menu-btn" onclick="startGame('solo')">🎮 ОДИНОЧНАЯ ИГРА</button>
-    <button class="menu-btn" onclick="startGame('local')">👥 С ДРУГОМ (локально)</button>
-    <button class="menu-btn" onclick="showSettings()">⚙️ НАСТРОЙКИ</button>
-    <p style="font-size:11px;color:#706050;margin-top:30px;">
-    WASD — движение · Мышь — осмотр · ЛКМ — атака · E — взаимодействие<br>
-    Tab — инвентарь · B — строить · 1-4 — оружие · F — выйти из автобуса
-    </p>
+<!-- Menus -->
+<div id="mainMenu" class="menu-screen">
+  <h1>ZOMBIE BUS<br>SURVIVAL</h1>
+  <p style="color:#aaa; margin-bottom:20px; text-align:center; max-width:300px;">Выживание, строительство, вождение и зомби в одном HTML-файле.</p>
+  <button class="btn" onclick="Game.start()">НАЧАТЬ ИГРУ</button>
+  <button class="btn" onclick="Game.load()">ПРОДОЛЖИТЬ</button>
+  <button class="btn" onclick="Game.skipIntro()">ПРОПУСТИТЬ КАТ-СЦЕНУ</button>
+</div>
+
+<div id="invMenu">
+  <h3 style="color:#fbc02d; margin-bottom:10px;">ИНВЕНТАРЬ</h3>
+  <div id="invList"></div>
+  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleInv()">ЗАКРЫТЬ</button>
+</div>
+
+<div id="craftMenu">
+  <h3 style="color:#fbc02d; margin-bottom:10px;">КРАФТ</h3>
+  <div id="craftList"></div>
+  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleCraft()">ЗАКРЫТЬ</button>
+</div>
+
+<div id="buildMenu">
+  <h3 style="color:#fbc02d; margin-bottom:10px;">СТРОИТЕЛЬСТВО</h3>
+  <div id="buildList"></div>
+  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleBuild()">ЗАКРЫТЬ</button>
+</div>
+
+<!-- Cutscene -->
+<div id="cutsceneOverlay">
+  <div class="cinematic-bars top-bar"></div>
+  <div class="cinematic-bars bottom-bar">
+    <div id="subtitleText"><span id="speakerName"></span><span id="subText"></span></div>
   </div>
 </div>
 
-<div id="startMenu" class="menu">
-  <div class="panel">
-    <h1>ИГРА НАЧАЛАСЬ</h1>
-    <p>Мир пал. Ты — один из последних. Твой автобус — единственный дом.<br>
-    Собирай доски и металл. Укрепляй автобус. Строй базу.<br>
-    Находи записки выживших. Торгуй с уцелевшими.<br>
-    <b>Ночью они приходят толпами.</b></p>
-    <button class="btn" onclick="beginGame()">НАЧАТЬ ВЫЖИВАНИЕ</button>
-  </div>
-</div>
+<script>
+/**
+ * ZOMBIE BUS SURVIVAL - Single File Raycasting Engine
+ * All graphics, audio, and logic are procedurally generated.
+ */
 
-<div id="deathScreen" class="menu">
-  <div class="panel">
-    <h1>ТЫ МЁРТВ</h1>
-    <p id="deathStats" style="margin:20px 0;color:#a0a090;"></p>
-    <button class="btn" onclick="location.reload()">ПОПРОБОВАТЬ СНОВА</button>
-  </div>
-</div>
+// ==========================================
+// 1. CONSTANTS & CONFIG
+// ==========================================
+const SCREEN_W = 320; // Internal resolution for performance
+const SCREEN_H = 200;
+const FOV = Math.PI / 3;
+const BLOCK_SIZE = 64;
+const MAP_SIZE = 256;
+const MAX_DEPTH = 24; // Raycast distance
 
-<div id="inventoryMenu" class="menu">
-  <div class="panel">
-    <h2>ИНВЕНТАРЬ И КРАФТ</h2>
-    <h3>⚒ КРАФТ</h3>
-    <div id="craftList"></div>
-    <h3>📦 РЕСУРСЫ</h3>
-    <div id="invList" style="font-size:13px;color:#b0a890;"></div>
-    <button class="btn" onclick="toggleInventory()">ЗАКРЫТЬ [TAB]</button>
-  </div>
-</div>
-
-<div id="tradeMenu" class="menu">
-  <div class="panel">
-    <h2 id="tradeName">ТОРГОВЕЦ</h2>
-    <p style="font-size:12px;color:#a0a090;margin-bottom:10px;" id="tradeDesc"></p>
-    <div id="tradeList"></div>
-    <button class="btn" onclick="closeTrade()">УЙТИ</button>
-  </div>
-</div>
-
-<div id="story">
-  <h3 id="storyTitle">ЗАПИСКА</h3>
-  <p id="storyText"></p>
-  <button class="btn" onclick="closeStory()">ЗАКРЫТЬ</button>
-</div>
-
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
-</script>
-
-<script type="module">
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
-
-// ... (все шейдеры из предыдущей версии, но с улучшениями)
-
-const SkyShader = {
-  uniforms: {
-    topColor: { value: new THREE.Color(0x0077ff) },
-    bottomColor: { value: new THREE.Color(0xffffff) },
-    sunPosition: { value: new THREE.Vector3(0, 1, 0) },
-    turbidity: { value: 2.0 },
-    rayleigh: { value: 1.5 },
-    mieCoefficient: { value: 0.005 },
-    mieDirectionalG: { value: 0.8 },
-    exposure: { value: 0.8 } // Brighter
-  },
-  vertexShader: `
-    varying vec3 vWorldPosition;
-    void main() {
-      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-      vWorldPosition = worldPosition.xyz;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 topColor;
-    uniform vec3 bottomColor;
-    uniform vec3 sunPosition;
-    uniform float turbidity;
-    uniform float rayleigh;
-    uniform float mieCoefficient;
-    uniform float mieDirectionalG;
-    uniform float exposure;
-    varying vec3 vWorldPosition;
-
-    vec3 totalMie(float T) {
-      float c = (0.2 * T) * 10E-18;
-      return 0.434 * c * 3.14159 * vec3(0.6,0.7,1.0);
-    }
-
-    float rayleighPhase(float cosTheta) {
-      return (3.0 / (16.0 * 3.14159)) * (1.0 + pow(cosTheta, 2.0));
-    }
-
-    float hgPhase(float cosTheta, float g) {
-      float g2 = g * g;
-      return (1.0 / (4.0 * 3.14159)) * ((1.0 - g2) / pow(1.0 - 2.0 * g * cosTheta + g2, 1.5));
-    }
-
-    void main() {
-      vec3 direction = normalize(vWorldPosition);
-      float zenithAngle = acos(max(0.0, direction.y));
-      float inverse = 1.0 / (cos(zenithAngle) + 0.15 * pow(93.885 - ((zenithAngle * 180.0) / 3.14159), -1.253));
-
-      vec3 sunDir = normalize(sunPosition);
-      float cosTheta = dot(direction, sunDir);
-
-      vec3 betaR = vec3(5.5e-6, 13.0e-6, 22.4e-6) * rayleigh;
-      float rPhase = rayleighPhase(cosTheta * 0.5 + 0.5);
-      vec3 betaRTheta = betaR * rPhase;
-
-      vec3 betaM = totalMie(turbidity) * mieCoefficient;
-      float mPhase = hgPhase(cosTheta, mieDirectionalG);
-      vec3 betaMTheta = betaM * mPhase;
-
-      vec3 extinction = exp(-((betaR + betaM) * inverse));
-
-      vec3 Lin = pow((vec3(0.8,0.9,1.0) * (betaRTheta + betaMTheta) / (betaR + betaM)) * (1.0 - extinction), vec3(1.5));
-      Lin *= mix(vec3(1.0), pow((vec3(0.8,0.9,1.0) * (betaRTheta + betaMTheta) / (betaR + betaM)) * (1.0 - extinction), vec3(0.5)), clamp(pow(1.0 - dot(sunDir, vec3(0,1,0)), 5.0), 0.0, 1.0));
-
-      float sunDisk = smoothstep(0.9995, 0.9998, cosTheta) * 80.0; // Brighter sun
-      vec3 sunColor = vec3(1.0, 0.9, 0.7) * sunDisk;
-
-      vec3 color = Lin + sunColor;
-      color = pow(color * exposure, vec3(1.0 / 2.2));
-
-      gl_FragColor = vec4(color, 1.0);
-    }
-  `
+const TEXTURES = {
+  EMPTY: 0, TREE: 1, ROCK: 2, WALL_WOOD: 3, WALL_STONE: 4, WALL_METAL: 5,
+  FLOOR_GRASS: 6, FLOOR_ASPHALT: 7, FLOOR_WOOD: 8, DOOR: 9, WINDOW: 10,
+  BUS_WALL: 11, BUS_WINDOW: 12, GENERATOR: 13, WIRE: 14, LIGHT: 15,
+  WORKBENCH: 16, BED: 17, FENCE: 18, PAINT_RED: 19, PAINT_BLUE: 20
 };
 
-const PostShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    resolution: { value: new THREE.Vector2(1, 1) },
-    time: { value: 0 },
-    vignetteIntensity: { value: 0.4 },
-    chromaticAberration: { value: 0.0015 },
-    grainIntensity: { value: 0.05 },
-    bloodAmount: { value: 0.0 },
-    colorGrade: { value: 1.0 },
-    godRays: { value: 1.0 }
-  },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform vec2 resolution;
-    uniform float time;
-    uniform float vignetteIntensity;
-    uniform float chromaticAberration;
-    uniform float grainIntensity;
-    uniform float bloodAmount;
-    uniform float colorGrade;
-    uniform float godRays;
-    varying vec2 vUv;
-
-    float rand(vec2 co) {
-      return fract(sin(dot(co, vec2(12.9898, 78.233))) * 43758.5453);
-    }
-
-    void main() {
-      vec2 uv = vUv;
-      vec2 center = uv - 0.5;
-      float dist = length(center);
-
-      vec2 dir = center * chromaticAberration;
-      float r = texture2D(tDiffuse, uv + dir).r;
-      float g = texture2D(tDiffuse, uv).g;
-      float b = texture2D(tDiffuse, uv - dir).b;
-      vec3 color = vec3(r, g, b);
-
-      // God rays (simplified)
-      if (godRays > 0.0) {
-        vec2 sunPos = vec2(0.5, 0.3);
-        vec2 deltaUV = (uv - sunPos) * 0.01;
-        vec2 coord = uv;
-        float decay = 1.0;
-        float illumination = 0.0;
-        for (int i = 0; i < 20; i++) {
-          coord -= deltaUV;
-          float sample = texture2D(tDiffuse, coord).r;
-          illumination += sample * decay * 0.05;
-          decay *= 0.95;
-        }
-        color += vec3(1.0, 0.9, 0.7) * illumination * godRays * 0.3;
-      }
-
-      float grain = rand(uv * time) * grainIntensity;
-      color += grain - grainIntensity * 0.5;
-
-      float vignette = 1.0 - dist * vignetteIntensity * 1.5;
-      vignette = smoothstep(0.0, 1.0, vignette);
-      color *= vignette;
-
-      float lum = dot(color, vec3(0.299, 0.587, 0.114));
-      vec3 graded = mix(vec3(lum), color, 0.8);
-      graded = mix(graded, graded * vec3(1.05, 0.98, 0.9), (1.0 - lum) * 0.3);
-      graded = mix(graded, graded * vec3(0.95, 1.0, 1.08), lum * 0.2);
-      color = mix(color, graded, colorGrade);
-
-      if (bloodAmount > 0.0) {
-        float bloodVignette = smoothstep(0.3, 0.8, dist);
-        color = mix(color, vec3(0.6, 0.0, 0.0), bloodVignette * bloodAmount);
-      }
-
-      gl_FragColor = vec4(color, 1.0);
-    }
-  `
+const ITEMS = {
+  WOOD: 'wood', METAL: 'metal', STONE: 'stone', CLOTH: 'cloth', WIRE: 'wire',
+  FUEL: 'fuel', MEDKIT: 'medkit', FOOD: 'food', AXE: 'axe', HAMMER: 'hammer',
+  GUN: 'gun', AMMO: 'ammo', PAINT_BRUSH: 'paintbrush', PAINT_RED: 'paint_red'
 };
-
-// Ground Shader с горами
-const GroundShader = {
-  uniforms: {
-    baseColor: { value: new THREE.Color(0x4a5a3a) },
-    dirtColor: { value: new THREE.Color(0x5a4a3a) },
-    grassColor: { value: new THREE.Color(0x5a6a4a) },
-    rockColor: { value: new THREE.Color(0x606060) },
-    sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() },
-    sunColor: { value: new THREE.Color(0xffe0b0) },
-    ambientColor: { value: new THREE.Color(0x606070) }, // Brighter
-    time: { value: 0 }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-    void main() {
-      vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-      vNormal = normalize(normalMatrix * normal);
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 baseColor;
-    uniform vec3 dirtColor;
-    uniform vec3 grassColor;
-    uniform vec3 rockColor;
-    uniform vec3 sunDir;
-    uniform vec3 sunColor;
-    uniform vec3 ambientColor;
-    uniform float time;
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-
-    float hash(vec2 p) {
-      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-    }
-    float noise(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float a = hash(i);
-      float b = hash(i + vec2(1.0, 0.0));
-      float c = hash(i + vec2(0.0, 1.0));
-      float d = hash(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    }
-    float fbm(vec2 p) {
-      float v = 0.0;
-      float a = 0.5;
-      for (int i = 0; i < 5; i++) {
-        v += a * noise(p);
-        p *= 2.0;
-        a *= 0.5;
-      }
-      return v;
-    }
-
-    void main() {
-      vec3 blend = abs(vNormal);
-      blend = pow(blend, vec3(4.0));
-      blend /= blend.x + blend.y + blend.z;
-
-      vec2 uvX = vWorldPos.yz * 0.3;
-      vec2 uvY = vWorldPos.xz * 0.3;
-      vec2 uvZ = vWorldPos.xy * 0.3;
-
-      float nX = fbm(uvX);
-      float nY = fbm(uvY);
-      float nZ = fbm(uvZ);
-
-      float n = nX * blend.x + nY * blend.y + nZ * blend.z;
-
-      // Height-based coloring
-      float height = vWorldPos.y;
-      vec3 col = mix(baseColor, dirtColor, smoothstep(0.3, 0.7, n));
-      col = mix(col, grassColor, smoothstep(0.5, 0.8, vNormal.y) * (1.0 - smoothstep(0.3, 0.6, n)));
-      
-      // Rock on steep slopes and high areas
-      float steepness = 1.0 - vNormal.y;
-      col = mix(col, rockColor, smoothstep(0.4, 0.7, steepness));
-      col = mix(col, rockColor, smoothstep(15.0, 25.0, height));
-
-      float NdotL = max(dot(vNormal, sunDir), 0.0);
-      vec3 lighting = ambientColor + sunColor * NdotL * 0.9;
-
-      float ao = 0.7 + 0.3 * vNormal.y;
-      col *= lighting * ao;
-
-      float dist = length(vWorldPos.xz);
-      float fogFactor = 1.0 - exp(-dist * 0.002);
-      col = mix(col, vec3(0.5, 0.55, 0.6), fogFactor * 0.4);
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-// ... (остальные шейдеры из предыдущей версии)
-
-const BarkShader = {
-  uniforms: {
-    baseColor: { value: new THREE.Color(0x4a3020) },
-    mossColor: { value: new THREE.Color(0x2a4020) },
-    sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() },
-    sunColor: { value: new THREE.Color(0xffe0b0) },
-    ambient: { value: new THREE.Color(0x606070) }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-    void main() {
-      vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-      vNormal = normalize(normalMatrix * normal);
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 baseColor;
-    uniform vec3 mossColor;
-    uniform vec3 sunDir;
-    uniform vec3 sunColor;
-    uniform vec3 ambient;
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p); vec2 f = fract(p);
-      f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-    }
-    float fbm(vec2 p) {
-      float v = 0.0; float a = 0.5;
-      for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
-      return v;
-    }
-
-    void main() {
-      vec2 uv = vUv * vec2(3.0, 8.0);
-      float ridges = fbm(uv + fbm(uv * 2.0) * 0.5);
-      ridges = pow(ridges, 1.5);
-
-      vec3 col = mix(baseColor * 0.6, baseColor, ridges);
-
-      float moss = smoothstep(0.5, 0.8, vNormal.y) * fbm(vWorldPos.xz * 2.0);
-      col = mix(col, mossColor, moss * 0.6);
-
-      float NdotL = max(dot(vNormal, sunDir), 0.0);
-      float wrap = max(dot(vNormal, sunDir) * 0.5 + 0.5, 0.0);
-      vec3 lighting = ambient + sunColor * wrap * 0.8;
-
-      col *= lighting;
-
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      float rim = 1.0 - max(dot(viewDir, vNormal), 0.0);
-      col += vec3(0.1, 0.15, 0.1) * pow(rim, 3.0);
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-const LeafShader = {
-  uniforms: {
-    baseColor: { value: new THREE.Color(0x3a5030) },
-    sssColor: { value: new THREE.Color(0x90b050) },
-    sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() },
-    sunColor: { value: new THREE.Color(0xffe0b0) },
-    ambient: { value: new THREE.Color(0x606070) },
-    time: { value: 0 }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-    uniform float time;
-    void main() {
-      vec3 pos = position;
-      float sway = sin(time * 1.5 + position.y * 0.5 + position.x * 0.3) * 0.05;
-      pos.x += sway * position.y * 0.1;
-      vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
-      vNormal = normalize(normalMatrix * normal);
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 baseColor;
-    uniform vec3 sssColor;
-    uniform vec3 sunDir;
-    uniform vec3 sunColor;
-    uniform vec3 ambient;
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p); vec2 f = fract(p);
-      f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-    }
-
-    void main() {
-      float n = noise(vUv * 8.0);
-      vec3 col = mix(baseColor * 0.8, baseColor * 1.2, n);
-
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      float VdotL = dot(viewDir, -sunDir);
-      float sss = pow(max(VdotL, 0.0), 3.0) * max(0.0, 1.0 - abs(dot(vNormal, sunDir)));
-      col += sssColor * sss * 0.8;
-
-      float NdotL = max(dot(vNormal, sunDir), 0.0);
-      col *= ambient + sunColor * NdotL * 0.7;
-
-      float trans = max(0.0, dot(-vNormal, sunDir));
-      col += sssColor * trans * 0.3;
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-const ZombieSkinShader = {
-  uniforms: {
-    baseColor: { value: new THREE.Color(0x607050) },
-    bloodColor: { value: new THREE.Color(0x501515) },
-    sssColor: { value: new THREE.Color(0x905050) },
-    sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() },
-    sunColor: { value: new THREE.Color(0xffe0b0) },
-    ambient: { value: new THREE.Color(0x606070) },
-    hitFlash: { value: 0.0 }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-    void main() {
-      vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-      vNormal = normalize(normalMatrix * normal);
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 baseColor;
-    uniform vec3 bloodColor;
-    uniform vec3 sssColor;
-    uniform vec3 sunDir;
-    uniform vec3 sunColor;
-    uniform vec3 ambient;
-    uniform float hitFlash;
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p); vec2 f = fract(p);
-      f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-    }
-    float fbm(vec2 p) {
-      float v = 0.0; float a = 0.5;
-      for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
-      return v;
-    }
-
-    void main() {
-      float rot = fbm(vUv * 6.0);
-      vec3 col = mix(baseColor * 0.7, baseColor * 1.1, rot);
-
-      float blood = fbm(vUv * 4.0 + vec2(1.3, 2.7));
-      col = mix(col, bloodColor, smoothstep(0.55, 0.75, blood) * 0.7);
-
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      float VdotL = dot(viewDir, -sunDir);
-      float sss = pow(max(VdotL, 0.0), 2.0) * max(0.0, 1.0 - abs(dot(vNormal, sunDir)));
-      col += sssColor * sss * 0.4;
-
-      float NdotL = max(dot(vNormal, sunDir), 0.0);
-      col *= ambient + sunColor * NdotL * 0.8;
-
-      col = mix(col, vec3(1.0, 0.2, 0.2), hitFlash);
-
-      float rim = 1.0 - max(dot(viewDir, vNormal), 0.0);
-      col += vec3(0.1, 0.15, 0.1) * pow(rim, 3.0);
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-const MetalShader = {
-  uniforms: {
-    baseColor: { value: new THREE.Color(0x808890) },
-    rustColor: { value: new THREE.Color(0x7a4a30) },
-    sunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() },
-    sunColor: { value: new THREE.Color(0xffe0b0) },
-    ambient: { value: new THREE.Color(0x606070) }
-  },
-  vertexShader: `
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-    void main() {
-      vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-      vNormal = normalize(normalMatrix * normal);
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform vec3 baseColor;
-    uniform vec3 rustColor;
-    uniform vec3 sunDir;
-    uniform vec3 sunColor;
-    uniform vec3 ambient;
-    varying vec3 vWorldPos;
-    varying vec3 vNormal;
-    varying vec2 vUv;
-
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p); vec2 f = fract(p);
-      f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
-    }
-    float fbm(vec2 p) {
-      float v = 0.0; float a = 0.5;
-      for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.0; a *= 0.5; }
-      return v;
-    }
-
-    void main() {
-      float rust = fbm(vUv * 5.0);
-      vec3 col = mix(baseColor, rustColor, smoothstep(0.4, 0.7, rust));
-
-      float scratch = noise(vUv * 40.0);
-      col = mix(col, baseColor * 1.3, smoothstep(0.95, 1.0, scratch) * 0.5);
-
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      vec3 halfDir = normalize(sunDir + viewDir);
-      float spec = pow(max(dot(vNormal, halfDir), 0.0), 32.0);
-
-      float NdotL = max(dot(vNormal, sunDir), 0.0);
-      col = col * (ambient + sunColor * NdotL * 0.8) + sunColor * spec * 0.5 * (1.0 - smoothstep(0.4, 0.7, rust));
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-/* =========================================================
-   GLOBALS
-   ========================================================= */
-let scene, camera, renderer, composer, clock;
-let player, bus, zombies = [], trees = [], metals = [], notes = [], traders = [], buildings = [], wrecks = [];
-let keys = {}, mouse = {x:0,y:0,locked:false};
-let yaw = 0, pitch = 0;
-let bloodAmount = 0;
-let gameMode = 'solo'; // 'solo' or 'local'
-
-const WORLD_SIZE = 500; // Bigger world
-const state = {
-  hp:100, maxHp:100,
-  stamina:100, maxStamina:100,
-  hunger:100, maxHunger:100,
-  wood:0, metal:0, food:3, ammo:0,
-  day:1, timeOfDay:0.3, // Start at morning (brighter)
-  inBus:false,
-  buildMode:false,
-  buildType:0,
-  buildRot:0,
-  kills:0,
-  weapon:0,
-  inventoryOpen:false,
-  tradeOpen:false,
-  currentTrader:null,
-  dead:false,
-  notesFound:0,
-};
-
-const BUILD_TYPES = [
-  {name:'Стена', wood:5, metal:2, w:3, h:3, d:0.3},
-  {name:'Пол', wood:4, metal:1, w:3, h:0.2, d:3},
-  {name:'Дверь', wood:6, metal:3, w:1.5, h:2.5, d:0.2},
-];
-
-const WEAPONS = [
-  {name:'Кулаки', dmg:8, range:2.5, speed:0.4, ammo:0},
-  {name:'Топор', dmg:25, range:3, speed:0.6, ammo:0},
-  {name:'Бита', dmg:18, range:3.5, speed:0.5, ammo:0},
-  {name:'Пистолет', dmg:45, range:50, speed:0.3, ammo:1},
-];
 
 const RECIPES = [
-  {name:'Топор', wood:3, metal:2, gives:'weapon', id:1},
-  {name:'Бита', wood:5, metal:0, gives:'weapon', id:2},
-  {name:'Пистолет', wood:2, metal:5, gives:'weapon', id:3},
-  {name:'Патроны (x10)', wood:0, metal:3, gives:'ammo', amount:10},
-  {name:'Аптечка (+40 HP)', wood:0, metal:1, gives:'heal', amount:40, needFood:1},
-  {name:'Еда (готовится)', wood:2, metal:0, gives:'food', amount:2},
+  { name: 'Топор', cost: { wood: 10, metal: 5 }, result: ITEMS.AXE },
+  { name: 'Молоток', cost: { wood: 8, metal: 8 }, result: ITEMS.HAMMER },
+  { name: 'Пистолет', cost: { metal: 15, wood: 5 }, result: ITEMS.GUN },
+  { name: 'Патроны x5', cost: { metal: 5 }, result: ITEMS.AMMO, amount: 5 },
+  { name: 'Аптечка', cost: { cloth: 5, wood: 2 }, result: ITEMS.MEDKIT },
+  { name: 'Кисть', cost: { wood: 3, cloth: 2 }, result: ITEMS.PAINT_BRUSH },
+  { name: 'Краска (Красная)', cost: { metal: 2, cloth: 3 }, result: ITEMS.PAINT_RED }
 ];
 
-const STORIES = [
-  {title:'Записка №1', text:'Если ты это читаешь — беги на север. Там военный бункер... или был. Я оставил припасы в автобусе. Держись, брат.'},
-  {title:'Дневник выжившего', text:'День 14. Они слышат звук. Мотор автобуса привлекает их. Надо глушить двигатель ночью. Стены держат, но металл на исходе.'},
-  {title:'Обрывок газеты', text:'"...вирус распространяется через укусы. Инкубационный период 6 часов. Армия отступила к побережью..."'},
-  {title:'Записка торговца', text:'Кто нашёл — приходите к старому мосту. У меня есть всё: патроны, еда, лекарства. Плачу металлом и досками.'},
-  {title:'Последняя запись', text:'Они прорвали периметр. Я ранен. Если кто-то найдёт это — скажи моей семье... неважно. Просто выживай.'},
+const BUILDINGS = [
+  { name: 'Деревянная стена', cost: { wood: 5 }, type: TEXTURES.WALL_WOOD },
+  { name: 'Деревянный пол', cost: { wood: 5 }, type: TEXTURES.FLOOR_WOOD },
+  { name: 'Дверь', cost: { wood: 8, metal: 2 }, type: TEXTURES.DOOR },
+  { name: 'Забор', cost: { wood: 3 }, type: TEXTURES.FENCE },
+  { name: 'Генератор', cost: { metal: 20, wire: 5 }, type: TEXTURES.GENERATOR },
+  { name: 'Провода', cost: { wire: 1 }, type: TEXTURES.WIRE },
+  { name: 'Светильник', cost: { metal: 5, wire: 2 }, type: TEXTURES.LIGHT }
 ];
 
-const sharedSunDir = new THREE.Vector3(0.5, 0.8, 0.3).normalize();
-const sharedSunColor = new THREE.Color(0xffe0b0);
-const sharedAmbient = new THREE.Color(0x606070);
-const allShaderMaterials = [];
+// ==========================================
+// 2. STATE MANAGEMENT
+// ==========================================
+const State = {
+  screen: 'MENU', // MENU, PLAY, CUTSCENE, INV, CRAFT, BUILD
+  cutsceneStep: 0,
+  time: 720, // Minutes from midnight (720 = 12:00)
+  day: 1,
+  player: {
+    x: 128, y: 128, dir: 0, planeX: 0, planeY: 0.66,
+    hp: 100, maxHp: 100, stamina: 100, hunger: 100,
+    height: 0.5, // 0.5 = normal, 0.2 = crawling
+    inBus: false, driving: false,
+    inventory: { wood: 0, metal: 0, stone: 0, cloth: 0, wire: 0, fuel: 0, medkit: 1, food: 2, ammo: 0 },
+    equipped: 'fists'
+  },
+  map: [],
+  entities: [],
+  particles: [],
+  cameraShake: 0,
+  crawlTarget: null
+};
 
-function registerMat(m) { allShaderMaterials.push(m); return m; }
+// ==========================================
+// 3. AUDIO ENGINE (Web Audio API)
+// ==========================================
+const AudioEng = {
+  ctx: null,
+  init: function() {
+    window.AudioContext = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioContext();
+  },
+  playTone: function(freq, type, duration, vol = 0.1) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  },
+  playNoise: function(duration, vol = 0.2) {
+    if (!this.ctx) return;
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+    noise.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start();
+  },
+  speak: function(text, name, pitch = 1, rate = 1) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'ru-RU';
+    utter.pitch = pitch;
+    utter.rate = rate;
+    
+    // Try to find a Russian voice
+    const voices = window.speechSynthesis.getVoices();
+    const ruVoice = voices.find(v => v.lang.includes('ru'));
+    if (ruVoice) utter.voice = ruVoice;
+    
+    document.getElementById('speakerName').innerText = name;
+    document.getElementById('subText').innerText = text;
+    document.getElementById('cutsceneOverlay').style.display = 'block';
+    
+    utter.onend = () => {
+      document.getElementById('cutsceneOverlay').style.display = 'none';
+      Cutscene.next();
+    };
+    window.speechSynthesis.speak(utter);
+  },
+  sfx: {
+    step: () => AudioEng.playNoise(0.1, 0.1),
+    hit: () => AudioEng.playTone(150, 'sawtooth', 0.1, 0.2),
+    shoot: () => { AudioEng.playNoise(0.2, 0.4); AudioEng.playTone(100, 'square', 0.1, 0.3); },
+    build: () => AudioEng.playTone(400, 'sine', 0.1, 0.1),
+    heart: () => AudioEng.playTone(60, 'sine', 0.15, 0.3)
+  }
+};
 
-function setLoading(pct, text) {
-  document.getElementById('loadBar').style.width = pct + '%';
-  document.getElementById('loadText').textContent = text;
-}
+// ==========================================
+// 4. TEXTURE GENERATION (Procedural)
+// ==========================================
+const TexGen = {
+  textures: {},
+  init: function() {
+    const createTex = (id, color, noiseAmt, pattern) => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 64, 64);
+      
+      // Add noise
+      const imgData = ctx.getImageData(0, 0, 64, 64);
+      for (let i = 0; i < imgData.data.length; i += 4) {
+        const noise = (Math.random() - 0.5) * noiseAmt;
+        imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + noise));
+        imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + noise));
+        imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + noise));
+      }
+      ctx.putImageData(imgData, 0, 0);
+      
+      // Add patterns
+      if (pattern === 'brick') {
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+        ctx.lineWidth = 2;
+        for(let y=0; y<64; y+=16) {
+          ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(64,y); ctx.stroke();
+          for(let x=0; x<64; x+=16) {
+            ctx.beginPath(); ctx.moveTo(x + (y%32===0?0:8), y); ctx.lineTo(x + (y%32===0?0:8), y+16); ctx.stroke();
+          }
+        }
+      } else if (pattern === 'wood') {
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        for(let i=0; i<10; i++) { ctx.beginPath(); ctx.moveTo(Math.random()*64, 0); ctx.lineTo(Math.random()*64, 64); ctx.stroke(); }
+      } else if (pattern === 'window') {
+        ctx.fillStyle = '#87CEEB'; ctx.fillRect(8,8,48,48);
+        ctx.strokeStyle = '#333'; ctx.lineWidth = 4; ctx.strokeRect(8,8,48,48);
+        ctx.beginPath(); ctx.moveTo(32,8); ctx.lineTo(32,56); ctx.moveTo(8,32); ctx.lineTo(56,32); ctx.stroke();
+      }
+      this.textures[id] = ctx.getImageData(0, 0, 64, 64);
+    };
 
-// Terrain generation with mountains and clearings
-function generateTerrain() {
-  const geo = new THREE.PlaneGeometry(WORLD_SIZE*2, WORLD_SIZE*2, 200, 200);
-  const pos = geo.attributes.position;
-  
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
+    createTex(TEXTURES.TREE, '#2d5a27', 40, 'wood');
+    createTex(TEXTURES.ROCK, '#666', 50, '');
+    createTex(TEXTURES.WALL_WOOD, '#8b5a2b', 30, 'wood');
+    createTex(TEXTURES.WALL_STONE, '#777', 40, 'brick');
+    createTex(TEXTURES.WALL_METAL, '#556', 20, '');
+    createTex(TEXTURES.FLOOR_GRASS, '#3a6b35', 30, '');
+    createTex(TEXTURES.FLOOR_ASPHALT, '#333', 20, '');
+    createTex(TEXTURES.FLOOR_WOOD, '#a07040', 30, 'wood');
+    createTex(TEXTURES.DOOR, '#654321', 30, 'wood');
+    createTex(TEXTURES.WINDOW, '#444', 10, 'window');
+    createTex(TEXTURES.BUS_WALL, '#cc9900', 20, '');
+    createTex(TEXTURES.BUS_WINDOW, '#444', 10, 'window');
+    createTex(TEXTURES.GENERATOR, '#444', 30, 'brick');
+    createTex(TEXTURES.WIRE, '#222', 10, '');
+    createTex(TEXTURES.LIGHT, '#ffffaa', 10, '');
+    createTex(TEXTURES.FENCE, '#654321', 30, 'wood');
+    createTex(TEXTURES.PAINT_RED, '#8a2be2', 20, ''); // Using purple-ish for distinct red paint in low res
+    createTex(TEXTURES.PAINT_BLUE, '#2b4a8a', 20, '');
+  }
+};
+
+// ==========================================
+// 5. WORLD GENERATION
+// ==========================================
+const World = {
+  init: function() {
+    State.map = new Array(MAP_SIZE * MAP_SIZE).fill(TEXTURES.EMPTY);
     
-    // Base terrain
-    let h = Math.sin(x*0.02)*2 + Math.cos(y*0.02)*2;
-    
-    // Mountains (large scale noise)
-    h += Math.sin(x*0.005 + y*0.003)*15;
-    h += Math.cos(x*0.008 - y*0.006)*10;
-    
-    // Hills (medium scale)
-    h += Math.sin(x*0.03)*1.5 + Math.cos(y*0.04)*1.2;
-    
-    // Clearings (flatten some areas)
-    const dist = Math.sqrt(x*x + y*y);
-    if (dist < 50) {
-      h *= 0.3; // Flatten center area
+    // Generate Road (Asphalt)
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 120; x < 136; x++) {
+        State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_ASPHALT;
+      }
     }
     
-    // Additional clearings
-    const clearing1 = Math.sqrt((x-100)*(x-100) + (y-80)*(y-80));
-    if (clearing1 < 40) h *= 0.4;
-    
-    const clearing2 = Math.sqrt((x+120)*(x+120) + (y+90)*(y+90));
-    if (clearing2 < 35) h *= 0.4;
-    
-    pos.setZ(i, h);
-  }
-  
-  geo.computeVertexNormals();
-  return geo;
-}
-
-async function init() {
-  setLoading(5, 'Создание сцены...');
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87CEEB); // Sky blue
-  scene.fog = new THREE.FogExp2(0x87CEEB, 0.008); // Less fog, brighter
-
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
-
-  renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.3; // Brighter
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  document.getElementById('game').appendChild(renderer.domElement);
-
-  setLoading(15, 'Настройка освещения...');
-  await new Promise(r => setTimeout(r, 30));
-
-  // Brighter lighting
-  const ambient = new THREE.AmbientLight(0x808090, 0.7); // Much brighter
-  scene.add(ambient);
-  window.ambientLight = ambient;
-
-  const sun = new THREE.DirectionalLight(0xffe8c0, 1.8); // Brighter sun
-  sun.position.set(80, 120, 50);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048,2048);
-  sun.shadow.camera.left = -120;
-  sun.shadow.camera.right = 120;
-  sun.shadow.camera.top = 120;
-  sun.shadow.camera.bottom = -120;
-  sun.shadow.camera.near = 0.5;
-  sun.shadow.camera.far = 300;
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.02;
-  scene.add(sun);
-  window.sunLight = sun;
-
-  const moon = new THREE.DirectionalLight(0x8090c0, 0.4);
-  moon.position.set(-50, 60, -30);
-  scene.add(moon);
-  window.moonLight = moon;
-
-  const hemi = new THREE.HemisphereLight(0xaaccff, 0x665544, 0.5); // Brighter hemisphere
-  scene.add(hemi);
-  window.hemiLight = hemi;
-
-  setLoading(25, 'Генерация ландшафта с горами...');
-  await new Promise(r => setTimeout(r, 30));
-
-  // Ground with mountains
-  const groundGeo = generateTerrain();
-  const groundMat = registerMat(new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.clone(GroundShader.uniforms),
-    vertexShader: GroundShader.vertexShader,
-    fragmentShader: GroundShader.fragmentShader
-  }));
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI/2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // Road (flattened)
-  const roadGeo = new THREE.PlaneGeometry(10, WORLD_SIZE*1.5, 1, 1);
-  const roadMat = new THREE.MeshStandardMaterial({color:0x3a3a3a, roughness:0.9});
-  const road = new THREE.Mesh(roadGeo, roadMat);
-  road.rotation.x = -Math.PI/2;
-  road.position.y = 0.05;
-  road.receiveShadow = true;
-  scene.add(road);
-
-  // Road lines
-  for (let i=-25; i<25; i++) {
-    const line = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.4, 4),
-      new THREE.MeshStandardMaterial({color:0xe0d070, roughness:0.7, emissive:0x404020, emissiveIntensity:0.2})
-    );
-    line.rotation.x = -Math.PI/2;
-    line.position.set(0, 0.06, i*8);
-    scene.add(line);
-  }
-
-  setLoading(35, 'Создание неба...');
-  await new Promise(r => setTimeout(r, 30));
-
-  const skyGeo = new THREE.SphereGeometry(800, 32, 32);
-  const skyMat = registerMat(new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.clone(SkyShader.uniforms),
-    vertexShader: SkyShader.vertexShader,
-    fragmentShader: SkyShader.fragmentShader,
-    side: THREE.BackSide,
-    depthWrite: false
-  }));
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  scene.add(sky);
-  window.skyMat = skyMat;
-
-  setLoading(45, 'Построение реалистичного автобуса...');
-  await new Promise(r => setTimeout(r, 30));
-  createBus();
-
-  setLoading(55, 'Выращивание леса...');
-  await new Promise(r => setTimeout(r, 30));
-
-  // Trees in forest areas
-  for (let i=0; i<250; i++) {
-    const x = (Math.random()-0.5)*WORLD_SIZE*1.8;
-    const z = (Math.random()-0.5)*WORLD_SIZE*1.8;
-    if (Math.abs(x) < 8) continue;
-    if (Math.hypot(x, z-15) < 15) continue;
-    
-    // Avoid clearings
-    const dist1 = Math.sqrt((x-100)*(x-100) + (z-80)*(z-80));
-    const dist2 = Math.sqrt((x+120)*(x+120) + (z+90)*(z+90));
-    if (dist1 < 45 || dist2 < 40) continue;
-    
-    createTree(x, z);
-  }
-
-  setLoading(70, 'Разбрасываем металлолом...');
-  await new Promise(r => setTimeout(r, 30));
-
-  for (let i=0; i<50; i++) {
-    const x = (Math.random()-0.5)*WORLD_SIZE*1.6;
-    const z = (Math.random()-0.5)*WORLD_SIZE*1.6;
-    createMetal(x, z);
-  }
-
-  for (let i=0; i<20; i++) {
-    const x = (Math.random()-0.5)*WORLD_SIZE*1.5;
-    const z = (Math.random()-0.5)*WORLD_SIZE*1.5;
-    if (Math.abs(x) < 10) continue;
-    createWreck(x, z);
-  }
-
-  for (let i=0; i<40; i++) {
-    const x = (Math.random()-0.5)*WORLD_SIZE*1.6;
-    const z = (Math.random()-0.5)*WORLD_SIZE*1.6;
-    createRock(x, z);
-  }
-
-  setLoading(80, 'Раскладываем записки...');
-  await new Promise(r => setTimeout(r, 30));
-
-  for (let i=0; i<STORIES.length; i++) {
-    const ang = (i/STORIES.length)*Math.PI*2;
-    const r = 80 + Math.random()*100;
-    createNote(Math.cos(ang)*r, Math.sin(ang)*r, i);
-  }
-
-  setLoading(85, 'Встречаем выживших...');
-  await new Promise(r => setTimeout(r, 30));
-
-  createTrader(100, 50, 'Борис', 'Старый выживший. Торговля оружием и едой.', [
-    {name:'Патроны x15', cost:{wood:0,metal:4}, gives:'ammo', amount:15},
-    {name:'Еда x3', cost:{wood:2,metal:0}, gives:'food', amount:3},
-    {name:'Аптечка', cost:{wood:0,metal:3}, gives:'heal', amount:60},
-  ]);
-  createTrader(-110, -80, 'Марта', 'Медик. Лечит раны и продаёт припасы.', [
-    {name:'Лечение до 100%', cost:{wood:1,metal:2}, gives:'fullheal'},
-    {name:'Еда x5', cost:{wood:3,metal:0}, gives:'food', amount:5},
-  ]);
-  createTrader(40, -130, 'Кузнец Игорь', 'Оружейник. Крафтит и продаёт оружие.', [
-    {name:'Топор', cost:{wood:0,metal:5}, gives:'weapon', id:1},
-    {name:'Бита', cost:{wood:4,metal:0}, gives:'weapon', id:2},
-    {name:'Пистолет', cost:{wood:0,metal:8}, gives:'weapon', id:3},
-    {name:'Патроны x20', cost:{wood:0,metal:6}, gives:'ammo', amount:20},
-  ]);
-
-  player = {
-    pos: new THREE.Vector3(0, 1.7, 20),
-    radius: 0.4,
-    height: 1.7,
-  };
-  camera.position.copy(player.pos);
-
-  setLoading(92, 'Пробуждаем мёртвых...');
-  await new Promise(r => setTimeout(r, 30));
-
-  for (let i=0; i<10; i++) spawnZombie();
-
-  setLoading(96, 'Настройка пост-обработки...');
-  await new Promise(r => setTimeout(r, 30));
-
-  composer = new EffectComposer(renderer);
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
-
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.5, 0.6, 0.8
-  );
-  composer.addPass(bloomPass);
-  window.bloomPass = bloomPass;
-
-  const postPass = new ShaderPass(PostShader);
-  postPass.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
-  composer.addPass(postPass);
-  window.postPass = postPass;
-
-  const fxaaPass = new ShaderPass(FXAAShader);
-  fxaaPass.uniforms['resolution'].value.set(1/window.innerWidth, 1/window.innerHeight);
-  composer.addPass(fxaaPass);
-  window.fxaaPass = fxaaPass;
-
-  setupControls();
-  setupMobileControls();
-  window.addEventListener('resize', onResize);
-
-  clock = new THREE.Clock();
-  buildHotbar();
-  updateHUD();
-
-  setLoading(100, 'Готово');
-  await new Promise(r => setTimeout(r, 300));
-  document.getElementById('loading').style.display = 'none';
-
-  animate();
-}
-
-// ... (остальные функции createBus, createTree, createMetal, createRock, createWreck, createNote, createTrader, spawnZombie из предыдущей версии, но с улучшениями)
-
-function createBus() {
-  bus = new THREE.Group();
-
-  // Main body - more realistic proportions
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color:0x9a7040, roughness:0.4, metalness:0.5
-  });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.4, 8), bodyMat);
-  body.position.y = 1.6;
-  body.castShadow = true;
-  body.receiveShadow = true;
-  bus.add(body);
-
-  // Rust patches
-  const rustMat = new THREE.MeshStandardMaterial({
-    color:0x6a4030, roughness:0.9, metalness:0.3, transparent:true, opacity:0.6
-  });
-  for (let i=0; i<8; i++) {
-    const rust = new THREE.Mesh(new THREE.PlaneGeometry(0.6+Math.random()*0.4, 0.4+Math.random()*0.3), rustMat);
-    const side = Math.random() < 0.5 ? 1.61 : -1.61;
-    rust.position.set(side, 1 + Math.random()*1.8, (Math.random()-0.5)*7);
-    rust.rotation.y = side > 0 ? Math.PI/2 : -Math.PI/2;
-    bus.add(rust);
-  }
-
-  // Roof with AC unit
-  const roofMat = new THREE.MeshStandardMaterial({color:0x5a5045, roughness:0.7, metalness:0.3});
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.25, 8.1), roofMat);
-  roof.position.y = 2.9;
-  roof.castShadow = true;
-  bus.add(roof);
-
-  // AC unit on roof
-  const acMat = new THREE.MeshStandardMaterial({color:0x404040, roughness:0.6, metalness:0.7});
-  const ac = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.4, 2), acMat);
-  ac.position.set(0, 3.2, -1);
-  ac.castShadow = true;
-  bus.add(ac);
-
-  // Luggage rack
-  const rackMat = new THREE.MeshStandardMaterial({color:0x303030, roughness:0.7, metalness:0.6});
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.1, 6), rackMat);
-  rack.position.y = 3.05;
-  rack.castShadow = true;
-  bus.add(rack);
-
-  // Windows with realistic glass
-  const winMat = new THREE.MeshPhysicalMaterial({
-    color:0x304050, roughness:0.05, metalness:0.1,
-    transmission:0.8, thickness:0.1, transparent:true, opacity:0.4,
-    clearcoat:1.0, clearcoatRoughness:0.05
-  });
-  
-  // Side windows
-  for (let i=-2.5; i<=2.5; i+=1.3) {
-    const w1 = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0), winMat);
-    w1.position.set(1.62, 1.9, i);
-    w1.rotation.y = Math.PI/2;
-    bus.add(w1);
-    const w2 = w1.clone();
-    w2.position.x = -1.62;
-    w2.rotation.y = -Math.PI/2;
-    bus.add(w2);
-  }
-
-  // Front windshield
-  const frontWin = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.4), winMat);
-  frontWin.position.set(0, 1.9, 4.01);
-  bus.add(frontWin);
-
-  // Rear window
-  const rearWin = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.2), winMat);
-  rearWin.position.set(0, 1.9, -4.01);
-  rearWin.rotation.y = Math.PI;
-  bus.add(rearWin);
-
-  // Headlights with glow
-  const headlightMat = new THREE.MeshStandardMaterial({
-    color:0xffffee, emissive:0xffffcc, emissiveIntensity:1.2,
-    roughness:0.1, metalness:0.3
-  });
-  const hl1 = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 16), headlightMat);
-  hl1.position.set(-1.0, 1.3, 4.02);
-  bus.add(hl1);
-  const hl2 = hl1.clone();
-  hl2.position.x = 1.0;
-  bus.add(hl2);
-
-  // Headlight beams
-  const beam1 = new THREE.SpotLight(0xffffee, 3, 40, Math.PI/5, 0.4, 1);
-  beam1.position.set(-1.0, 1.3, 4.0);
-  beam1.target.position.set(-1.0, 0, 20);
-  bus.add(beam1);
-  bus.add(beam1.target);
-  const beam2 = new THREE.SpotLight(0xffffee, 3, 40, Math.PI/5, 0.4, 1);
-  beam2.position.set(1.0, 1.3, 4.0);
-  beam2.target.position.set(1.0, 0, 20);
-  bus.add(beam2);
-  bus.add(beam2.target);
-
-  // Tail lights
-  const tailMat = new THREE.MeshStandardMaterial({
-    color:0xff3030, emissive:0xff0000, emissiveIntensity:0.8, roughness:0.2
-  });
-  const tl1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.08), tailMat);
-  tl1.position.set(-1.2, 1.3, -4.02);
-  bus.add(tl1);
-  const tl2 = tl1.clone();
-  tl2.position.x = 1.2;
-  bus.add(tl2);
-
-  // Grille
-  const grilleMat = new THREE.MeshStandardMaterial({color:0x252525, roughness:0.5, metalness:0.9});
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 0.12), grilleMat);
-  grille.position.set(0, 0.9, 4.02);
-  bus.add(grille);
-
-  // License plate
-  const plateMat = new THREE.MeshStandardMaterial({color:0xf0f0f0, roughness:0.4});
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 0.03), plateMat);
-  plate.position.set(0, 0.7, 4.03);
-  bus.add(plate);
-
-  // Bumpers
-  const bumperMat = new THREE.MeshStandardMaterial({color:0x1a1a1a, roughness:0.6, metalness:0.6});
-  const fb = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.35, 0.25), bumperMat);
-  fb.position.set(0, 0.45, 4.05);
-  fb.castShadow = true;
-  bus.add(fb);
-  const bb = fb.clone();
-  bb.position.z = -4.05;
-  bus.add(bb);
-
-  // Side mirrors
-  const mirrorMat = new THREE.MeshStandardMaterial({color:0x303030, roughness:0.5, metalness:0.7});
-  const mirror1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.3, 0.4), mirrorMat);
-  mirror1.position.set(1.75, 2.0, 3.5);
-  bus.add(mirror1);
-  const mirror2 = mirror1.clone();
-  mirror2.position.x = -1.75;
-  bus.add(mirror2);
-
-  // Wheels with rims
-  const wheelMat = new THREE.MeshStandardMaterial({color:0x101010, roughness:0.9});
-  const rimMat = new THREE.MeshStandardMaterial({color:0x909090, roughness:0.2, metalness:0.95});
-  const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.45, 24);
-  const rimGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.47, 12);
-  
-  [[-1.4,0.55,-2.5],[1.4,0.55,-2.5],[-1.4,0.55,2.5],[1.4,0.55,2.5]].forEach(p=>{
-    const w = new THREE.Mesh(wheelGeo, wheelMat);
-    w.rotation.z = Math.PI/2;
-    w.position.set(...p);
-    w.castShadow = true;
-    bus.add(w);
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    rim.rotation.z = Math.PI/2;
-    rim.position.set(...p);
-    bus.add(rim);
-    
-    // Rim spokes
-    for (let i=0; i<5; i++) {
-      const spoke = new THREE.Mesh(
-        new THREE.BoxGeometry(0.05, 0.48, 0.08),
-        rimMat
-      );
-      spoke.rotation.z = Math.PI/2;
-      spoke.rotation.y = (i/5)*Math.PI*2;
-      spoke.position.set(...p);
-      bus.add(spoke);
+    // Generate Forest & Rocks
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (State.map[y * MAP_SIZE + x] === TEXTURES.EMPTY) {
+          if (Math.random() < 0.15) State.map[y * MAP_SIZE + x] = TEXTURES.TREE;
+          else if (Math.random() < 0.02) State.map[y * MAP_SIZE + x] = TEXTURES.ROCK;
+          else State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_GRASS;
+        }
+      }
     }
-  });
 
-  // Door
-  const doorMat = new THREE.MeshStandardMaterial({color:0x7a5838, roughness:0.6, metalness:0.4});
-  const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.0, 1.4), doorMat);
-  door.position.set(1.63, 1.4, 1.8);
-  bus.add(door);
-  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.35), rimMat);
-  handle.position.set(1.67, 1.4, 1.4);
-  bus.add(handle);
+    // Place Bus at start (x: 124-132, y: 110-120)
+    for(let y=110; y<120; y++) {
+      for(let x=124; x<132; x++) {
+        if (x===124 || x===131 || y===110 || y===119) {
+          State.map[y * MAP_SIZE + x] = (y===115 && x===131) ? TEXTURES.DOOR : TEXTURES.BUS_WALL;
+        } else {
+          State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_WOOD;
+        }
+      }
+    }
 
-  // Ventilation on side
-  const ventMat = new THREE.MeshStandardMaterial({color:0x2a2a2a, roughness:0.7, metalness:0.5});
-  for (let i=0; i<3; i++) {
-    const vent = new
+    // Place initial entities
+    State.entities.push({ type: 'zombie', x: 100, y: 100, hp: 30, state: 'idle' });
+    State.entities.push({ type: 'zombie', x: 140, y: 130, hp: 30, state: 'idle' });
+    State.entities.push({ type: 'item', itemType: ITEMS.WOOD, x: 126, y: 115, amount: 5 });
+    State.entities.push({ type: 'item', itemType: ITEMS.MEDKIT, x: 110, y: 110, amount: 1 });
+  },
+  get: function(x, y) {
+    if (x < 0 || x >= MAP_SIZE || y < 0 || y >= MAP_SIZE) return TEXTURES.WALL_STONE;
+    return State.map[Math.floor(y) * MAP_SIZE + Math.floor(x)];
+  },
+  set: function(x, y, val) {
+    if (x >= 0 && x < MAP_SIZE && y >= 0 && y < MAP_SIZE) {
+      State.map[Math.floor(y) * MAP_SIZE + Math.floor(x)] = val;
+    }
+  }
+};
+
+// ==========================================
+// 6. RAYCASTING ENGINE
+// ==========================================
+const Raycaster = {
+  canvas: null,
+  ctx: null,
+  zBuffer: new Array(SCREEN_W).fill(0),
+  
+  init: function() {
+    this.canvas = document.getElementById('gameCanvas');
+    this.canvas.width = SCREEN_W;
+    this.canvas.height = SCREEN_H;
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
+  },
+  
+  render: function() {
+    const ctx = this.ctx;
+    const p = State.player;
+    
+    // Clear background (Ceiling/Floor gradient based on time)
+    const brightness = Math.max(0.1, Math.sin((State.time / 1440) * Math.PI));
+    ctx.fillStyle = `rgb(${20*brightness}, ${20*brightness}, ${40*brightness})`;
+    ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
+    ctx.fillStyle = `rgb(${30*brightness}, ${40*brightness}, ${20*brightness})`;
+    ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
+
+    // Raycasting
+    for (let x = 0; x < SCREEN_W; x++) {
+      const cameraX = 2 * x / SCREEN_W - 1;
+      const rayDirX = Math.cos(p.dir) + p.planeX * cameraX;
+      const rayDirY = Math.sin(p.dir) + p.planeY * cameraX;
+      
+      let mapX = Math.floor(p.x);
+      let mapY = Math.floor(p.y);
+      
+      const deltaDistX = Math.abs(1 / rayDirX);
+      const deltaDistY = Math.abs(1 / rayDirY);
+      
+      let stepX, stepY;
+      let sideDistX, sideDistY;
+      
+      if (rayDirX < 0) { stepX = -1; sideDistX = (p.x - mapX) * deltaDistX; }
+      else { stepX = 1; sideDistX = (mapX + 1.0 - p.x) * deltaDistX; }
+      
+      if (rayDirY < 0) { stepY = -1; sideDistY = (p.y - mapY) * deltaDistY; }
+      else { stepY = 1; sideDistY = (mapY + 1.0 - p.y) * deltaDistY; }
+      
+      let hit = 0, side = 0;
+      while (hit === 0) {
+        if (sideDistX < sideDistY) {
+          sideDistX += deltaDistX;
+          mapX += stepX;
+          side = 0;
+        } else {
+          sideDistY += deltaDistY;
+          mapY += stepY;
+          side = 1;
+        }
+        if (World.get(mapX, mapY) > TEXTURES.FLOOR_ASPHALT) hit = 1;
+      }
+      
+      const perpWallDist = (side === 0) ? (mapX - p.x + (1 - stepX) / 2) / rayDirX : (mapY - p.y + (1 - stepY) / 2) / rayDirY;
+      this.zBuffer[x] = perpWallDist;
+      
+      const lineHeight = Math.floor(SCREEN_H / perpWallDist);
+      const drawStart = Math.max(0, -lineHeight / 2 + SCREEN_H / 2 + (p.height * 100));
+      const drawEnd = Math.min(SCREEN_H - 1, lineHeight / 2 + SCREEN_H / 2 + (p.height * 100));
+      
+      // Texture mapping
+      const texNum = World.get(mapX, mapY);
+      let wallX;
+      if (side === 0) wallX = p.y + perpWallDist * rayDirY;
+      else wallX = p.x + perpWallDist * rayDirX;
+      wallX -= Math.floor(wallX);
+      
+      let texX = Math.floor(wallX * 64);
+      if (side === 0 && rayDirX > 0) texX = 64 - texX - 1;
+      if (side === 1 && rayDirY < 0) texX = 64 - texX - 1;
+      
+      // Draw textured strip
+      if (TexGen.textures[texNum]) {
+        const tex = TexGen.textures[texNum];
+        // Simple optimization: drawImage slice
+        const shade = side === 1 ? 0.7 : 1.0;
+        const fog = Math.min(1, perpWallDist / MAX_DEPTH);
+        
+        ctx.globalAlpha = 1 - fog;
+        ctx.drawImage(
+          this.createTextureCanvas(tex),
+          texX, 0, 1, 64,
+          x, drawStart, 1, drawEnd - drawStart
+        );
+        
+        // Apply darkness/shade
+        if (shade < 1.0 || brightness < 0.5) {
+          ctx.fillStyle = `rgba(0,0,0,${1 - (shade * brightness)})`;
+          ctx.fillRect(x, drawStart, 1, drawEnd - drawStart);
+        }
+        ctx.globalAlpha = 1.0;
+      }
+    }
+    
+    // Render Entities (Sprites)
+    this.renderSprites(brightness);
+    
+    // Render Viewmodel (Hands/Weapon)
+    this.renderViewmodel();
+  },
+  
+  createTextureCanvas: function(imgData) {
+    // Cache this in a real engine, but for single file simplicity, we recreate or use a static cache
+    if (!this.texCanvases) this.texCanvases = {};
+    const key = imgData.data[0]; // rough hash
+    if (!this.texCanvases[key]) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      c.getContext('2d').putImageData(imgData, 0, 0);
+      this.texCanvases[key] = c;
+    }
+    return this.texCanvases[key];
+  },
+  
+  renderSprites: function(brightness) {
+    const p = State.player;
+    // Sort entities by distance
+    const sorted = State.entities.map(e => {
+      return { ...e, dist: ((p.x - e.x)**2 + (p.y - e.y)**2) };
+    }).sort((a, b) => b.dist - a.dist);
+    
+    for (const e of sorted) {
+      if (e.dist > MAX_DEPTH**2) continue;
+      
+      const spriteX = e.x - p.x;
+      const spriteY = e.y - p.y;
+      
+      const invDet = 1.0 / (p.planeX * Math.sin(p.dir) - Math.cos(p.dir) * p.planeY);
+      const transformX = invDet * (Math.sin(p.dir) * spriteX - Math.cos(p.dir) * spriteY);
+      const transformY = invDet * (-p.planeY * spriteX + p.planeX * spriteY);
+      
+      if (transformY <= 0) continue; // Behind player
+      
+      const spriteScreenX = Math.floor((SCREEN_W / 2) * (1 + transformX / transformY));
+      const spriteHeight = Math.abs(Math.floor(SCREEN_H / transformY));
+      const spriteWidth = Math.abs(Math.floor(SCREEN_H / transformY));
+      
+      const drawStartY = Math.max(0, -spriteHeight / 2 + SCREEN_H / 2 + (p.height * 100));
+      const drawEndY = Math.min(SCREEN_H - 1, spriteHeight / 2 + SCREEN_H / 2 + (p.height * 100));
+      const drawStartX = Math.max(0, -spriteWidth / 2 + spriteScreenX);
+      const drawEndX = Math.min(SCREEN_W - 1, spriteWidth / 2 + spriteScreenX);
+      
+      // Simple sprite drawing (colored rectangles for performance)
+      if (e.type === 'zombie') {
+        this.ctx.fillStyle = `rgba(50, 100, 50, ${1 - Math.sqrt(e.dist)/MAX_DEPTH})`;
+        this.ctx.fillRect(drawStartX, drawStartY, drawEndX - drawStartX, drawEndY - drawStartY);
+        // Eyes
+        this.ctx.fillStyle = '#f00';
+        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.3, drawStartY + (drawEndY-drawStartY)*0.2, 4, 4);
+        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.6, drawStartY + (drawEndY-drawStartY)*0.2, 4, 4);
+      } else if (e.type === 'item') {
+        this.ctx.fillStyle = '#ff0';
+        this.ctx.fillRect(drawStartX + 10, drawEndY - 20, drawEndX - drawStartX - 20, 10);
+      }
+    }
+  },
+  
+  renderViewmodel: function() {
+    const ctx = this.ctx;
+    const time = Date.now() / 200;
+    const bob = Math.sin(time) * 5;
+    const equip = State.player.equipped;
+    
+    ctx.save();
+    ctx.translate(SCREEN_W / 2 + 60, SCREEN_H - 20 + bob);
+    
+    if (equip === 'fists') {
+      ctx.fillStyle = '#dcb';
+      ctx.fillRect(-20, -40, 40, 60); // Hand
+    } else if (equip === ITEMS.AXE) {
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(-5, -80, 10, 80); // Handle
+      ctx.fillStyle = '#888';
+      ctx.beginPath(); ctx.moveTo(-5, -80); ctx.lineTo(-25, -70); ctx.lineTo(-25, -50); ctx.lineTo(-5, -60); ctx.fill();
+    } else if (equip === ITEMS.GUN) {
+      ctx.fillStyle = '#333';
+      ctx.fillRect(-10, -30, 20, 40); // Grip
+      ctx.fillRect(-8, -60, 16, 30); // Barrel
+    } else if (equip === ITEMS.HAMMER) {
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(-5, -70, 10, 70);
+      ctx.fillStyle = '#666';
+      ctx.fillRect(-15, -80, 30, 15);
+    }
+    
+    // Animation for swinging
+    if (State.isAttacking) {
+      ctx.rotate(-0.5);
+      ctx.translate(-20, 20);
+    }
+    
+    ctx.restore();
+  }
+};
+
+// ==========================================
+// 7. INPUT & CONTROLS
+// ==========================================
+const Input = {
+  keys: {},
+  touch: { left: { x: 0, y: 0, active: false }, right: { x: 0, y: 0, active: false, lastX: 0 } },
+  
+  init: function() {
+    window.addEventListener('keydown', e => this.keys[e.code] = true);
+    window.addEventListener('keyup', e => this.keys[e.code] = false);
+    
+    // Touch Joystick (Left)
+    const stick = document.getElementById('stickLeft');
+    const knob = document.getElementById('knobLeft');
+    
+    stick.addEventListener('touchstart', e => {
+      e.preventDefault();
+      this.touch.left.active = true;
+      this.updateJoystick(e.touches[0], stick, knob, 'left');
+    }, {passive: false});
+    
+    stick.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (this.touch.left.active) this.updateJoystick(e.touches[0], stick, knob, 'left');
+    }, {passive: false});
+    
+    stick.addEventListener('touchend', e => {
+      e.preventDefault();
+      this.touch.left.active = false;
+      this.touch.left.x = 0; this.touch.left.y = 0;
+      knob.style.transform = `translate(0px, 0px)`;
+    });
+    
+    // Touch Look (Right half of screen)
+    document.addEventListener('touchstart', e => {
+      for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        if (t.clientX > window.innerWidth / 2 && t.target.id !== 'btnAction' && t.target.id !== 'btnInteract' && t.target.id !== 'btnJump') {
+          this.touch.right.active = true;
+          this.touch.right.lastX = t.clientX;
+        }
+      }
+    });
+    
+    document.addEventListener('touchmove', e => {
+      for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        if (this.touch.right.active && t.clientX > window.innerWidth / 2) {
+          const deltaX = t.clientX - this.touch.right.lastX;
+          State.player.dir += deltaX * 0.005;
+          this.touch.right.lastX = t.clientX;
+        }
+      }
+    });
+    
+    document.addEventListener('touchend', () => { this.touch.right.active = false; });
+    
+    // Buttons
+    document.getElementById('btnAction').addEventListener('touchstart', (e) => { e.preventDefault(); Game.action(); });
+    document.getElementById('btnInteract').addEventListener('touchstart', (e) => { e.preventDefault(); Game.interact(); });
+    document.getElementById('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); Game.jump(); });
+  },
+  
+  updateJoystick: function(touch, zone, knob, side) {
+    const rect = zone.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let dx = touch.clientX - centerX;
+    let dy = touch.clientY - centerY;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const maxDist = rect.width / 2;
+    
+    if (dist > maxDist) {
+      dx = (dx / dist) * maxDist;
+      dy = (dy / dist) * maxDist;
+    }
+    
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    this.touch[side].x = dx / maxDist;
+    this.touch[side].y = dy / maxDist;
+  },
+  
+  update: function() {
+    const p = State.player;
+    if (State.screen !== 'PLAY') return;
+    
+    let moveSpeed = 0.05;
+    if (p.driving) moveSpeed = 0.15;
+    
+    let dx = 0, dy = 0;
+    
+    // Keyboard
+    if (this.keys['KeyW']) dy = -1;
+    if (this.keys['KeyS']) dy = 1;
+    if (this.keys['KeyA']) dx = -1;
+    if (this.keys['KeyD']) dx = 1;
+    if (this.keys['ArrowLeft']) p.dir -= 0.05;
+    if (this.keys['ArrowRight']) p.dir += 0.05;
+    
+    // Touch
+    if (this.touch.left.active) {
+      dx = this.touch.left.x;
+      dy = this.touch.left.y;
+    }
+    
+    // Apply movement
+    if (dx !== 0 || dy !== 0) {
+      const newX = p.x + (Math.cos(p.dir) * dy + Math.cos(p.dir + Math.PI/2) * dx) * moveSpeed;
+      const newY = p.y + (Math.sin(p.dir) * dy + Math.sin(p.dir + Math.PI/2) * dx) * moveSpeed;
+      
+      // Collision
+      if (World.get(newX, p.y) <= TEXTURES.FLOOR_ASPHALT) p.x = newX;
+      if (World.get(p.x, newY) <= TEXTURES.FLOOR_ASPHALT) p.y = newY;
+      
+      // Footstep sound
+      if (Math.random() < 0.1) AudioEng.sfx.step();
+    }
+    
+    // Crawl logic
+    if (State.crawlTarget) {
+      const dist = Math.sqrt((p.x - State.crawlTarget.x)**2 + (p.y - State.crawlTarget.y)**2);
+      if (dist > 0.5) {
+        p.height = 0.2; // Low camera
+        const angle = Math.atan2(State.crawlTarget.y - p.y, State.crawlTarget.x - p.x);
+        p.x += Math.cos(angle) * 0.02;
+        p.y += Math.sin(angle) * 0.02;
+        p.dir = angle;
+        document.getElementById('vignette').style.opacity = 0.8;
+        if (Math.random() < 0.05) AudioEng.sfx.heart();
+      } else {
+        State.crawlTarget = null;
+        Cutscene.triggerHealing();
+      }
+    }
+  }
+};
+
+// ==========================================
+// 8. GAME LOGIC & SYSTEMS
+// ==========================================
+const Game = {
+  start: function() {
+    AudioEng.init();
+    document.getElementById('mainMenu').style.display = 'none';
+    document.getElementById('hud').classList.add('active');
+    document.getElementById('touchControls').classList.add('active');
+    State.screen = 'PLAY';
+    World.init();
+    Cutscene.startIntro();
+    Game.loop();
+  },
+  
+  skipIntro: function() {
+    AudioEng.init();
+    document.getElementById('mainMenu').style.display = 'none';
+    document.getElementById('hud').classList.add('active');
+    document.getElementById('touchControls').classList.add('active');
+    State.screen = 'PLAY';
+    World.init();
+    State.player.x = 128; State.player.y = 125;
+    Game.loop();
+  },
+  
+  load: function() {
+    const saved = localStorage.getItem('zombieSurvivalSave');
+    if (saved) {
+      const data = JSON.parse(saved);
+      Object.assign(State.player, data.player);
+      State.map = data.map;
+      State.time = data.time;
+      Game.start();
+    }
+  },
+  
+  save: function() {
+    const data = {
+      player: State.player,
+      map: State.map,
+      time: State.time
+    };
+    localStorage.setItem('zombieSurvivalSave', JSON.stringify(data));
+    Game.notify('Игра сохранена');
+  },
+  
+  action: function() {
+    if (State.screen !== 'PLAY') return;
+    State.isAttacking = true;
+    setTimeout(() => State.isAttacking = false, 200);
+    
+    const p = State.player;
+    const reach = p.equipped === ITEMS.GUN ? 10 : 2;
+    
+    // Check entity hit
+    for (let i = State.entities.length - 1; i >= 0; i--) {
+      const e = State.entities[i];
+      const dist = Math.sqrt((p.x - e.x)**2 + (p.y - e.y)**2);
+      if (dist < reach) {
+        if (e.type === 'zombie') {
+          let dmg = 10;
+          if (p.equipped === ITEMS.AXE) dmg = 25;
+          if (p.equipped === ITEMS.GUN) {
+            if (p.inventory.ammo > 0) {
+              p.inventory.ammo--;
+              dmg = 50;
+              AudioEng.sfx.shoot();
+            } else {
+              Game.notify('Нет патронов!');
+              return;
+            }
+          } else {
+            AudioEng.sfx.hit();
+          }
+          
+          e.hp -= dmg;
+          if (e.hp <= 0) {
+            State.entities.splice(i, 1);
+            Game.notify('Зомби убит!');
+            // Drop loot
+            State.entities.push({ type: 'item', itemType: ITEMS.CLOTH, x: e.x, y: e.y, amount: 2 });
+          }
+        } else if (e.type === 'item') {
+          p.inventory[e.itemType] = (p.inventory[e.itemType] || 0) + e.amount;
+          State.entities.splice(i, 1);
+          Game.notify(`Подобрано: ${e.itemType} x${e.amount}`);
+          AudioEng.sfx.build();
+        }
+        return;
+      }
+    }
+    
+    // Check building hit (Mining/Chopping)
+    if (p.equipped === ITEMS.AXE || p.equipped === ITEMS.HAMMER) {
+      const checkX = Math.floor(p.x + Math.cos(p.dir) * 1.5);
+      const checkY = Math.floor(p.y + Math.sin(p.dir) * 1.5);
+      const tile = World.get(checkX, checkY);
+      
+      if (tile === TEXTURES.TREE) {
+        World.set(checkX, checkY, TEXTURES.FLOOR_GRASS);
+        p.inventory.wood += 3;
+        AudioEng.sfx.hit();
+        Game.notify('+3 Дерева');
+      } else if (tile === TEXTURES.ROCK) {
+        World.set(checkX, checkY, TEXTURES.FLOOR_GRASS);
+        p.inventory.stone += 2;
+        AudioEng.sfx.hit();
+        Game.notify('+2 Камня');
+      }
+    }
+    
+    // Painting
+    if (p.equipped === ITEMS.PAINT_BRUSH && p.inventory.paint_red > 0) {
+      const checkX = Math.floor(p.x + Math.cos(p.dir) * 1.5);
+      const checkY = Math.floor(p.y + Math.sin(p.dir) * 1.5);
+      if (World.get(checkX, checkY) === TEXTURES.WALL_WOOD) {
+        World.set(checkX, checkY, TEXTURES.PAINT_RED);
+        p.inventory.paint_red--;
+        Game.notify('Стена покрашена!');
+      }
+    }
+    
+    UI.updateHUD();
+  },
+  
+  interact: function() {
+    const p = State.player;
+    // Check bus entry
+    if (Math.abs(p.x - 128) < 2 && Math.abs(p.y - 115) < 2) {
+      p.inBus = !p.inBus;
+      if (p.inBus) {
+        p.x = 128; p.y = 115;
+        Game.notify('Вы в автобусе. Нажмите "Вверх" для вождения.');
+      } else {
+        p.x = 128; p.y = 118;
+      }
+    }
+  },
+  
+  jump: function() {
+    // For building placement
+    if (State.buildMode) {
+      const p = State.player;
+      const bx = Math.floor(p.x + Math.cos(p.dir) * 2);
+      const by = Math.floor(p.y + Math.sin(p.dir) * 2);
+      
+      if (World.get(bx, by) === TEXTURES.FLOOR_GRASS || World.get(bx, by) === TEXTURES.FLOOR_ASPHALT) {
+        // Check cost
+        const build = BUILDINGS[State.buildIndex];
+        let canBuild = true;
+        for (let res in build.cost) {
+          if ((p.inventory[res] || 0) < build.cost[res]) canBuild = false;
+        }
+        
+        if (canBuild) {
+          for (let res in build.cost) p.inventory[res] -= build.cost[res];
+          World.set(bx, by, build.type);
+          AudioEng.sfx.build();
+          Game.notify('Построено!');
+          UI.updateHUD();
+        } else {
+          Game.notify('Недостаточно ресурсов!');
+        }
+      }
+    }
+  },
+  
+  notify: function(text) {
+    const el = document.getElementById('notify');
+    el.innerText = text;
+    el.style.opacity = 1;
+    setTimeout(() => el.style.opacity = 0, 2000);
+  },
+  
+  update: function() {
+    Input.update();
+    
+    // Time progression
+    State.time += 0.1;
+    if (State.time >= 1440) { State.time = 0; State.day++; }
+    
+    // Hunger/Healing
+    if (State.time % 100 < 0.1) {
+      State.player.hunger -= 1;
+      if (State.player.hunger <= 0) {
+        State.player.hunger = 0;
+        State.player.hp -= 1;
+      }
+      if (State.player.hp < 100 && State.player.hunger > 50) {
+        State.player.hp += 0.5;
+      }
+    }
+    
+    // Zombie AI
+    State.entities.forEach(e => {
+      if (e.type === 'zombie') {
+        const dist = Math.sqrt((State.player.x - e.x)**2 + (State.player.y - e.y)**2);
+        if (dist < 8 && dist > 0.5) {
+          const angle = Math.atan2(State.player.y - e.y, State.player.x - e.x);
+          const nx = e.x + Math.cos(angle) * 0.02;
+          const ny = e.y + Math.sin(angle) * 0.02;
+          if (World.get(nx, ny) <= TEXTURES.FLOOR_ASPHALT) {
+            e.x = nx; e.y = ny;
+          }
+        }
+        if (dist < 0.8 && Math.random() < 0.02) {
+          State.player.hp -= 5;
+          AudioEng.sfx.hit();
+          Game.notify('Вас укусили! -5 HP');
+        }
+      }
+    });
+    
+    if (State.player.hp <= 0) {
+      Game.notify('ВЫ ПОГИБЛИ. Перезагрузите страницу.');
+      State.screen = 'MENU';
+    }
+    
+    UI.updateHUD();
+  },
+  
+  loop: function() {
+    if (State.screen === 'PLAY') {
+      Game.update();
+      Raycaster.render();
+    }
+    requestAnimationFrame(Game.loop);
+  }
+};
+
+// ==========================================
+// 9. CUTSCENE SYSTEM
+// ==========================================
+const Cutscene = {
+  triggerHealing: function() {
+    State.screen = 'CUTSCENE';
+    document.getElementById('vignette').style.opacity = 0;
+    
+    setTimeout(() => {
+      AudioEng.speak('Так... бинт на месте. Боль утихает. Я должен выбраться отсюда.', 'Главный герой', 0.85, 0.85);
+      State.player.hp = 100;
+      State.player.height = 0.5; // Stand up
+    }, 1000);
+  },
+  
+  next: function() {
+    // Handled by speech onend, but can be used for multi-step
+    if (State.cutsceneStep === 0) {
+      State.cutsceneStep = 1;
+      setTimeout(() => {
+        AudioEng.speak('Эй ты! Думаешь, выживешь здесь? Эта дорога теперь наша. А ты — просто мясо.', 'Главарь бандитов', 0.6, 0.9);
+      }, 500);
+    } else if (State.cutsceneStep === 1) {
+      State.cutsceneStep = 2;
+      setTimeout(() => {
+        AudioEng.sfx.shoot();
+        State.player.hp = 15;
+        Game.notify('ВЫ РАНЕНЫ! Ползите к аптечке!');
+        State.crawlTarget = { x: 110, y: 110 }; // Medkit location
+        State.screen = 'PLAY';
+      }, 1000);
+    }
+  },
+  
+  startIntro: function() {
+    State.screen = 'CUTSCENE';
+    // Simulate 3rd person by just showing text first
+    setTimeout(() => {
+      AudioEng.speak('Мы должны были добраться до города. Но они нашли нас...', 'Друг героя', 1.2, 1.1);
+    }, 1000);
+  }
+};
+
+// ==========================================
+// 10. UI MANAGEMENT
+// ==========================================
+const UI = {
+  updateHUD: function() {
+    document.getElementById('hpBar').style.width = State.player.hp + '%';
+    document.getElementById('stamBar').style.width = State.player.stamina + '%';
+    document.getElementById('hungerBar').style.width = State.player.hunger + '%';
+    
+    const hours = Math.floor(State.time / 60);
+    const mins = Math.floor(State.time % 60);
+    document.getElementById('timeDisplay').innerText = `${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')} | День ${State.day}`;
+    
+    document.getElementById('weaponName').innerText = State.player.equipped === 'fists' ? 'Кулаки' : State.player.equipped;
+    document.getElementById('ammoCount').innerText = State.player.equipped === ITEMS.GUN ? `Патроны: ${State.player.inventory.ammo}` : '';
+  },
+  
+  toggleInv: function() {
+    const el = document.getElementById('invMenu');
+    if (el.style.display === 'block') {
+      el.style.display = 'none';
+      State.screen = 'PLAY';
+    } else {
+      el.style.display = 'block';
+      State.screen = 'INV';
+      const list = document.getElementById('invList');
+      list.innerHTML = '';
+      for (let [item, count] of Object.entries(State.player.inventory)) {
+        if (count > 0) {
+          const div = document.createElement('div');
+          div.className = 'item-row';
+          div.innerHTML = `<span>${item.toUpperCase()}</span><span>x${count}</span>`;
+          div.onclick = () => {
+            if (['axe','hammer','gun','paintbrush'].includes(item) || item === 'fists') {
+              State.player.equipped = item === 'fists' ? 'fists' : item;
+              Game.notify('Экипировано: ' + item);
+            } else if (item === ITEMS.MEDKIT && State.player.hp < 100) {
+              State.player.inventory.medkit--;
+              State.player.hp = Math.min(100, State.player.hp + 50);
+              Game.notify('Здоровье восстановлено');
+            } else if (item === ITEMS.FOOD && State.player.hunger < 100) {
+              State.player.inventory.food--;
+              State.player.hunger = Math.min(100, State.player.hunger + 30);
+              Game.notify('Вы поели');
+            }
+            UI.updateHUD();
+            UI.toggleInv();
+          };
+          list.appendChild(div);
+        }
+      }
+      // Add fists option
+      const fistsDiv = document.createElement('div');
+      fistsDiv.className = 'item-row';
+      fistsDiv.innerHTML = `<span>КУЛАКИ</span><span>Экипировать</span>`;
+      fistsDiv.onclick = () => { State.player.equipped = 'fists'; UI.toggleInv(); };
+      list.appendChild(fistsDiv);
+    }
+  },
+  
+  toggleCraft: function() {
+    const el = document.getElementById('craftMenu');
+    if (el.style.display === 'block') {
+      el.style.display = 'none';
+      State.screen = 'PLAY';
+    } else {
+      el.style.display = 'block';
+      State.screen = 'CRAFT';
+      const list = document.getElementById('craftList');
+      list.innerHTML = '';
+      RECIPES.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        let costStr = Object.entries(r.cost).map(([k,v]) => `${k}:${v}`).join(', ');
+        div.innerHTML = `<span>${r.name}</span><span style="font-size:10px;color:#aaa;">${costStr}</span>`;
+        div.onclick = () => {
+          let canCraft = true;
+          for (let [res, amt] of Object.entries(r.cost)) {
+            if ((State.player.inventory[res] || 0) < amt) canCraft = false;
+          }
+          if (canCraft) {
+            for (let [res, amt] of Object.entries(r.cost)) State.player.inventory[res] -= amt;
+            State.player.inventory[r.result] = (State.player.inventory[r.result] || 0) + (r.amount || 1);
+            AudioEng.sfx.build();
+            Game.notify('Скрафчено: ' + r.name);
+            UI.updateHUD();
+          } else {
+            Game.notify('Недостаточно ресурсов!');
+          }
+        };
+        list.appendChild(div);
+      });
+    }
+  },
+  
+  toggleBuild: function() {
+    const el = document.getElementById('buildMenu');
+    if (el.style.display === 'block') {
+      el.style.display = 'none';
+      State.buildMode = false;
+      State.screen = 'PLAY';
+    } else {
+      el.style.display = 'block';
+      State.screen = 'BUILD';
+      const list = document.getElementById('buildList');
+      list.innerHTML = '';
+      BUILDINGS.forEach((b, idx) => {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        let costStr = Object.entries(b.cost).map(([k,v]) => `${k}:${v}`).join(', ');
+        div.innerHTML = `<span>${b.name}</span><span style="font-size:10px;color:#aaa;">${costStr}</span>`;
+        div.onclick = () => {
+          State.buildMode = true;
+          State.buildIndex = idx;
+          el.style.display = 'none';
+          State.screen = 'PLAY';
+          Game.notify('Режим стройки: Тапните "Вверх" для установки');
+        };
+        list.appendChild(div);
+      });
+    }
+  }
+};
+
+// Top screen tap for inventory on mobile
+document.addEventListener('touchstart', (e) => {
+  if (e.touches[0].clientY < 50 && State.screen === 'PLAY') {
+    UI.toggleInv();
+  }
+});
+
+// Double tap right side for crafting
+let lastTap = 0;
+document.addEventListener('touchend', (e) => {
+  const currentTime = new Date().getTime();
+  const tapLength = currentTime - lastTap;
+  if (tapLength < 300 && tapLength > 0 && e.changedTouches[0].clientX > window.innerWidth / 2) {
+    UI.toggleCraft();
+  }
+  lastTap = currentTime;
+});
+
+// ==========================================
+// 11. INITIALIZATION
+// ==========================================
+window.onload = function() {
+  TexGen.init();
+  Raycaster.init();
+  Input.init();
+  
+  // Pre-load voices
+  if (window.speechSynthesis) {
+    window.speechSynthesis.getVoices();
+  }
+};
+</script>
+</body>
+</html>
