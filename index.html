@@ -3,71 +3,115 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Zombie Bus Survival: Raycast Edition</title>
+<title>Zombie Bus Survival: Ultimate</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; user-select: none; -webkit-user-select: none; }
-  body { background: #000; overflow: hidden; font-family: 'Courier New', monospace; color: #fff; }
-  #gameCanvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  body { background: #050505; overflow: hidden; font-family: 'Courier New', monospace; color: #fff; }
   
-  /* UI Overlays */
+  /* Canvas scaled for performance and retro style */
+  #gameCanvas { 
+    display: block; width: 100vw; height: 100vh; 
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+
+  /* UI Layers */
   .ui-layer { position: absolute; inset: 0; pointer-events: none; display: none; }
   .ui-layer.active { display: block; }
   
+  /* Main Menu */
+  #mainMenu { 
+    position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; 
+    align-items: center; justify-content: center; pointer-events: auto; z-index: 100;
+  }
+  #menuCanvas { position: absolute; inset: 0; z-index: -1; opacity: 0.6; }
+  .menu-title { 
+    font-size: 36px; color: #d32f2f; text-shadow: 0 0 15px #f00, 2px 2px 0 #000; 
+    margin-bottom: 10px; text-align: center; letter-spacing: 2px; z-index: 2;
+  }
+  .menu-subtitle { color: #aaa; font-size: 14px; margin-bottom: 40px; z-index: 2; text-align: center; max-width: 300px;}
+  .btn { 
+    background: rgba(20, 20, 20, 0.9); color: #fff; border: 2px solid #555; 
+    padding: 15px 30px; margin: 8px; font-size: 16px; cursor: pointer; width: 280px; 
+    text-align: center; transition: all 0.2s; z-index: 2; font-family: inherit; letter-spacing: 1px;
+  }
+  .btn:hover, .btn:active { background: #d32f2f; border-color: #f00; transform: scale(1.05); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
   /* HUD */
-  #hud { top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; }
-  .stat-box { background: rgba(0,0,0,0.6); padding: 5px 10px; border: 1px solid #555; border-radius: 4px; font-size: 12px; }
-  .bar { width: 100px; height: 8px; background: #333; margin-top: 4px; position: relative; }
-  .bar-fill { height: 100%; transition: width 0.2s; }
+  #hud { top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; }
+  .stat-box { background: rgba(0,0,0,0.7); padding: 8px 12px; border: 1px solid #444; border-radius: 4px; font-size: 12px; pointer-events: auto; }
+  .bar { width: 120px; height: 8px; background: #222; margin-top: 5px; border: 1px solid #333; }
+  .bar-fill { height: 100%; transition: width 0.3s; }
   .hp-fill { background: #d32f2f; }
   .stam-fill { background: #388e3c; }
   .hunger-fill { background: #fbc02d; }
 
   /* Touch Controls */
   #touchControls { pointer-events: auto; }
-  .joystick-zone { position: absolute; bottom: 20px; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); }
+  .joystick-zone { position: absolute; bottom: 30px; width: 140px; height: 140px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); }
   #stickLeft { left: 20px; }
-  #stickRight { right: 20px; display: none; /* Right side is swipe, not joystick */ }
-  .joystick-knob { position: absolute; width: 50px; height: 50px; background: rgba(255,255,255,0.4); border-radius: 50%; top: 50px; left: 50px; pointer-events: none; }
+  .joystick-knob { position: absolute; width: 50px; height: 50px; background: rgba(255,255,255,0.5); border-radius: 50%; top: 45px; left: 45px; pointer-events: none; }
   
-  .action-btn { position: absolute; width: 70px; height: 70px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.4); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; pointer-events: auto; active: background: rgba(255,255,255,0.4); }
-  #btnAction { bottom: 40px; right: 40px; }
-  #btnInteract { bottom: 120px; right: 30px; width: 60px; height: 60px; font-size: 18px; }
-  #btnJump { bottom: 40px; right: 120px; width: 60px; height: 60px; font-size: 18px; }
+  .action-btn { 
+    position: absolute; border-radius: 50%; background: rgba(255,255,255,0.15); 
+    border: 2px solid rgba(255,255,255,0.4); color: #fff; display: flex; 
+    align-items: center; justify-content: center; pointer-events: auto; font-size: 24px;
+  }
+  .action-btn:active { background: rgba(255,255,255,0.4); }
+  #btnAction { bottom: 40px; right: 30px; width: 80px; height: 80px; }
+  #btnInteract { bottom: 140px; right: 20px; width: 60px; height: 60px; font-size: 18px; }
+  #btnBuild { bottom: 40px; right: 130px; width: 60px; height: 60px; font-size: 18px; }
 
-  /* Menus */
-  .menu-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; z-index: 100; }
-  .menu-screen h1 { color: #d32f2f; font-size: 32px; margin-bottom: 20px; text-shadow: 0 0 10px #f00; text-align: center; }
-  .btn { background: #333; color: #fff; border: 1px solid #666; padding: 12px 24px; margin: 8px; font-size: 16px; cursor: pointer; width: 250px; text-align: center; }
-  .btn:active { background: #555; }
-  
-  /* Inventory / Crafting */
-  #invMenu, #craftMenu, #buildMenu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(20,20,20,0.95); border: 2px solid #666; padding: 15px; width: 90%; max-width: 400px; max-height: 70vh; overflow-y: auto; pointer-events: auto; display: none; }
-  .item-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #444; cursor: pointer; }
+  /* Menus (Inv, Craft) */
+  .overlay-menu { 
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+    background: rgba(10,10,10,0.95); border: 2px solid #666; padding: 20px; 
+    width: 90%; max-width: 400px; max-height: 70vh; overflow-y: auto; pointer-events: auto; display: none; 
+  }
+  .overlay-menu h3 { color: #fbc02d; margin-bottom: 15px; border-bottom: 1px solid #444; padding-bottom: 5px; }
+  .item-row { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #333; cursor: pointer; }
   .item-row:active { background: #333; }
-  
-  /* Cutscene Overlay */
-  #cutsceneOverlay { position: absolute; inset: 0; background: #000; display: none; pointer-events: none; z-index: 50; }
-  .cinematic-bars { position: absolute; left: 0; right: 0; height: 15%; background: #000; }
-  .top-bar { top: 0; }
-  .bottom-bar { bottom: 0; display: flex; align-items: center; justify-content: center; }
-  #subtitleText { color: #fff; font-size: 18px; text-align: center; text-shadow: 1px 1px 2px #000; padding: 0 20px; }
-  #speakerName { color: #fbc02d; font-weight: bold; display: block; margin-bottom: 5px; font-size: 14px; }
-  
-  /* Vignette & Effects */
-  #vignette { position: absolute; inset: 0; background: radial-gradient(circle, transparent 50%, rgba(100,0,0,0.8) 100%); opacity: 0; transition: opacity 0.5s; pointer-events: none; }
-  #crosshair { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: rgba(255,255,255,0.8); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
 
-  /* Notifications */
-  #notify { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 10px 20px; border-radius: 4px; opacity: 0; transition: opacity 0.3s; pointer-events: none; text-align: center; }
+  /* Cutscene & Effects */
+  #cinematicBars { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 50; }
+  .c-bar { position: absolute; left: 0; right: 0; height: 12%; background: #000; }
+  .c-top { top: 0; }
+  .c-bottom { bottom: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+  #subtitleSpeaker { color: #fbc02d; font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+  #subtitleText { color: #fff; font-size: 16px; text-align: center; text-shadow: 1px 1px 2px #000; min-height: 24px; }
+  
+  #vignette { 
+    position: absolute; inset: 0; 
+    background: radial-gradient(circle, transparent 40%, rgba(150,0,0,0.8) 100%); 
+    opacity: 0; transition: opacity 1s; pointer-events: none; z-index: 40; 
+  }
+  #crosshair { 
+    position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; 
+    background: rgba(255,255,255,0.8); transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; z-index: 30;
+  }
+  #notify { 
+    position: absolute; top: 20%; left: 50%; transform: translateX(-50%); 
+    background: rgba(0,0,0,0.8); color: #fff; padding: 10px 20px; border-radius: 4px; 
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 60; text-align: center; border: 1px solid #fbc02d;
+  }
 </style>
 </head>
 <body>
 
 <canvas id="gameCanvas"></canvas>
+<canvas id="menuCanvas"></canvas>
 
 <div id="vignette"></div>
 <div id="crosshair"></div>
 <div id="notify"></div>
+
+<div id="cinematicBars">
+  <div class="c-bar c-top"></div>
+  <div class="c-bar c-bottom">
+    <div id="subtitleSpeaker"></div>
+    <div id="subtitleText"></div>
+  </div>
+</div>
 
 <!-- HUD -->
 <div id="hud" class="ui-layer">
@@ -75,12 +119,12 @@
     <div>ЗДОРОВЬЕ</div><div class="bar"><div class="bar-fill hp-fill" id="hpBar" style="width:100%"></div></div>
     <div>ВЫНОСЛИВОСТЬ</div><div class="bar"><div class="bar-fill stam-fill" id="stamBar" style="width:100%"></div></div>
     <div>ГОЛОД</div><div class="bar"><div class="bar-fill hunger-fill" id="hungerBar" style="width:100%"></div></div>
-    <div id="timeDisplay" style="margin-top:5px; color:#aaa;">12:00</div>
+    <div id="timeDisplay" style="margin-top:8px; color:#aaa; font-size:11px;">12:00 | День 1</div>
   </div>
   <div class="stat-box" style="text-align:right;">
-    <div id="weaponName">Кулаки</div>
-    <div id="ammoCount" style="color:#fbc02d;"></div>
-    <div style="margin-top:5px; font-size:10px; color:#aaa;">[Инвентарь: Тап сверху]</div>
+    <div id="weaponName" style="color:#fbc02d;">Кулаки</div>
+    <div id="ammoCount" style="font-size:11px; color:#aaa;"></div>
+    <div style="margin-top:10px; font-size:10px; color:#666;">[Тап сверху: Инвентарь]</div>
   </div>
 </div>
 
@@ -89,140 +133,117 @@
   <div id="stickLeft" class="joystick-zone"><div class="joystick-knob" id="knobLeft"></div></div>
   <div id="btnAction" class="action-btn">⚔️</div>
   <div id="btnInteract" class="action-btn">🔍</div>
-  <div id="btnJump" class="action-btn">⬆️</div>
+  <div id="btnBuild" class="action-btn">🔨</div>
 </div>
 
-<!-- Menus -->
-<div id="mainMenu" class="menu-screen">
-  <h1>ZOMBIE BUS<br>SURVIVAL</h1>
-  <p style="color:#aaa; margin-bottom:20px; text-align:center; max-width:300px;">Выживание, строительство, вождение и зомби в одном HTML-файле.</p>
-  <button class="btn" onclick="Game.start()">НАЧАТЬ ИГРУ</button>
-  <button class="btn" onclick="Game.load()">ПРОДОЛЖИТЬ</button>
-  <button class="btn" onclick="Game.skipIntro()">ПРОПУСТИТЬ КАТ-СЦЕНУ</button>
+<!-- Main Menu -->
+<div id="mainMenu">
+  <div class="menu-title">ZOMBIE BUS<br>SURVIVAL</div>
+  <div class="menu-subtitle">Выживание, строительство и вождение в зомби-апокалипсисе.</div>
+  <button class="btn" id="btnNewGame" onclick="Game.startNew()">НОВАЯ ИГРА</button>
+  <button class="btn" id="btnContinue" onclick="Game.load()" disabled>ПРОДОЛЖИТЬ</button>
+  <button class="btn" onclick="AudioEng.toggleMute()" id="btnSound">ЗВУК: ВКЛ</button>
 </div>
 
-<div id="invMenu">
-  <h3 style="color:#fbc02d; margin-bottom:10px;">ИНВЕНТАРЬ</h3>
+<!-- Overlays -->
+<div id="invMenu" class="overlay-menu">
+  <h3>ИНВЕНТАРЬ</h3>
   <div id="invList"></div>
-  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleInv()">ЗАКРЫТЬ</button>
+  <button class="btn" style="width:100%; margin-top:15px;" onclick="UI.toggleInv()">ЗАКРЫТЬ</button>
 </div>
 
-<div id="craftMenu">
-  <h3 style="color:#fbc02d; margin-bottom:10px;">КРАФТ</h3>
+<div id="craftMenu" class="overlay-menu">
+  <h3>КРАФТ</h3>
   <div id="craftList"></div>
-  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleCraft()">ЗАКРЫТЬ</button>
-</div>
-
-<div id="buildMenu">
-  <h3 style="color:#fbc02d; margin-bottom:10px;">СТРОИТЕЛЬСТВО</h3>
-  <div id="buildList"></div>
-  <button class="btn" style="width:100%; margin-top:10px;" onclick="UI.toggleBuild()">ЗАКРЫТЬ</button>
-</div>
-
-<!-- Cutscene -->
-<div id="cutsceneOverlay">
-  <div class="cinematic-bars top-bar"></div>
-  <div class="cinematic-bars bottom-bar">
-    <div id="subtitleText"><span id="speakerName"></span><span id="subText"></span></div>
-  </div>
+  <button class="btn" style="width:100%; margin-top:15px;" onclick="UI.toggleCraft()">ЗАКРЫТЬ</button>
 </div>
 
 <script>
 /**
- * ZOMBIE BUS SURVIVAL - Single File Raycasting Engine
- * All graphics, audio, and logic are procedurally generated.
+ * ZOMBIE BUS SURVIVAL - Single File Engine
+ * Features: Raycasting, Undertale-style text blips, procedural audio, touch controls.
  */
 
 // ==========================================
-// 1. CONSTANTS & CONFIG
+// 1. CONSTANTS & STATE
 // ==========================================
 const SCREEN_W = 320; // Internal resolution for performance
-const SCREEN_H = 200;
+const SCREEN_H = 180;
 const FOV = Math.PI / 3;
-const BLOCK_SIZE = 64;
-const MAP_SIZE = 256;
-const MAX_DEPTH = 24; // Raycast distance
+const MAP_SIZE = 128;
 
-const TEXTURES = {
-  EMPTY: 0, TREE: 1, ROCK: 2, WALL_WOOD: 3, WALL_STONE: 4, WALL_METAL: 5,
-  FLOOR_GRASS: 6, FLOOR_ASPHALT: 7, FLOOR_WOOD: 8, DOOR: 9, WINDOW: 10,
-  BUS_WALL: 11, BUS_WINDOW: 12, GENERATOR: 13, WIRE: 14, LIGHT: 15,
-  WORKBENCH: 16, BED: 17, FENCE: 18, PAINT_RED: 19, PAINT_BLUE: 20
+const TEX = {
+  EMPTY: 0, GRASS: 1, ASPHALT: 2, TREE: 3, ROCK: 4, 
+  WOOD_WALL: 5, DOOR: 6, BUS_WALL: 7, BUS_FLOOR: 8,
+  MEDKIT: 9, ZOMBIE: 10, FIRE: 11
 };
 
-const ITEMS = {
-  WOOD: 'wood', METAL: 'metal', STONE: 'stone', CLOTH: 'cloth', WIRE: 'wire',
-  FUEL: 'fuel', MEDKIT: 'medkit', FOOD: 'food', AXE: 'axe', HAMMER: 'hammer',
-  GUN: 'gun', AMMO: 'ammo', PAINT_BRUSH: 'paintbrush', PAINT_RED: 'paint_red'
-};
-
-const RECIPES = [
-  { name: 'Топор', cost: { wood: 10, metal: 5 }, result: ITEMS.AXE },
-  { name: 'Молоток', cost: { wood: 8, metal: 8 }, result: ITEMS.HAMMER },
-  { name: 'Пистолет', cost: { metal: 15, wood: 5 }, result: ITEMS.GUN },
-  { name: 'Патроны x5', cost: { metal: 5 }, result: ITEMS.AMMO, amount: 5 },
-  { name: 'Аптечка', cost: { cloth: 5, wood: 2 }, result: ITEMS.MEDKIT },
-  { name: 'Кисть', cost: { wood: 3, cloth: 2 }, result: ITEMS.PAINT_BRUSH },
-  { name: 'Краска (Красная)', cost: { metal: 2, cloth: 3 }, result: ITEMS.PAINT_RED }
-];
-
-const BUILDINGS = [
-  { name: 'Деревянная стена', cost: { wood: 5 }, type: TEXTURES.WALL_WOOD },
-  { name: 'Деревянный пол', cost: { wood: 5 }, type: TEXTURES.FLOOR_WOOD },
-  { name: 'Дверь', cost: { wood: 8, metal: 2 }, type: TEXTURES.DOOR },
-  { name: 'Забор', cost: { wood: 3 }, type: TEXTURES.FENCE },
-  { name: 'Генератор', cost: { metal: 20, wire: 5 }, type: TEXTURES.GENERATOR },
-  { name: 'Провода', cost: { wire: 1 }, type: TEXTURES.WIRE },
-  { name: 'Светильник', cost: { metal: 5, wire: 2 }, type: TEXTURES.LIGHT }
-];
-
-// ==========================================
-// 2. STATE MANAGEMENT
-// ==========================================
 const State = {
-  screen: 'MENU', // MENU, PLAY, CUTSCENE, INV, CRAFT, BUILD
-  cutsceneStep: 0,
-  time: 720, // Minutes from midnight (720 = 12:00)
-  day: 1,
+  screen: 'MENU', // MENU, CUTSCENE_1, CRAWL, CUTSCENE_2, PLAY, INV, CRAFT
+  time: 720, day: 1,
   player: {
-    x: 128, y: 128, dir: 0, planeX: 0, planeY: 0.66,
-    hp: 100, maxHp: 100, stamina: 100, hunger: 100,
+    x: 64, y: 64, dir: 0, planeX: 0, planeY: 0.66,
+    hp: 100, stamina: 100, hunger: 100,
     height: 0.5, // 0.5 = normal, 0.2 = crawling
-    inBus: false, driving: false,
-    inventory: { wood: 0, metal: 0, stone: 0, cloth: 0, wire: 0, fuel: 0, medkit: 1, food: 2, ammo: 0 },
+    inventory: { wood: 0, metal: 0, cloth: 0, medkit: 0, food: 2, ammo: 0 },
     equipped: 'fists'
   },
   map: [],
   entities: [],
-  particles: [],
-  cameraShake: 0,
-  crawlTarget: null
+  buildMode: false,
+  buildIndex: 0,
+  isAttacking: false,
+  crawlTarget: null,
+  busDriving: false
 };
 
+const RECIPES = [
+  { name: 'Топор', cost: { wood: 10, metal: 5 }, result: 'axe' },
+  { name: 'Молоток', cost: { wood: 8, metal: 8 }, result: 'hammer' },
+  { name: 'Пистолет', cost: { metal: 15, wood: 5 }, result: 'gun' },
+  { name: 'Патроны x5', cost: { metal: 5 }, result: 'ammo', amount: 5 },
+  { name: 'Аптечка', cost: { cloth: 5, wood: 2 }, result: 'medkit' },
+  { name: 'Кисть', cost: { wood: 3, cloth: 2 }, result: 'brush' },
+  { name: 'Краска (Красная)', cost: { metal: 2, cloth: 3 }, result: 'paint_red' }
+];
+
+const BUILDS = [
+  { name: 'Деревянная стена', cost: { wood: 5 }, type: TEX.WOOD_WALL },
+  { name: 'Дверь', cost: { wood: 8, metal: 2 }, type: TEX.DOOR },
+  { name: 'Забор', cost: { wood: 3 }, type: TEX.WOOD_WALL } // Simplified for demo
+];
+
 // ==========================================
-// 3. AUDIO ENGINE (Web Audio API)
+// 2. AUDIO ENGINE (Web Audio API)
 // ==========================================
 const AudioEng = {
-  ctx: null,
+  ctx: null, muted: false,
   init: function() {
+    if (this.ctx) return;
     window.AudioContext = window.AudioContext || window.webkitAudioContext;
     this.ctx = new AudioContext();
+    this.startAmbience();
   },
-  playTone: function(freq, type, duration, vol = 0.1) {
-    if (!this.ctx) return;
+  toggleMute: function() {
+    this.muted = !this.muted;
+    document.getElementById('btnSound').innerText = this.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
+    if (this.ctx) this.ctx.destination.mute = this.muted;
+  },
+  playBlip: function(freq, duration = 0.06) {
+    if (this.muted || !this.ctx) return;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    osc.type = 'square'; // Undertale style
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start();
     osc.stop(this.ctx.currentTime + duration);
   },
-  playNoise: function(duration, vol = 0.2) {
-    if (!this.ctx) return;
+  playNoise: function(duration, vol = 0.15) {
+    if (this.muted || !this.ctx) return;
     const bufferSize = this.ctx.sampleRate * duration;
     const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -236,147 +257,121 @@ const AudioEng = {
     gain.connect(this.ctx.destination);
     noise.start();
   },
-  speak: function(text, name, pitch = 1, rate = 1) {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'ru-RU';
-    utter.pitch = pitch;
-    utter.rate = rate;
-    
-    // Try to find a Russian voice
-    const voices = window.speechSynthesis.getVoices();
-    const ruVoice = voices.find(v => v.lang.includes('ru'));
-    if (ruVoice) utter.voice = ruVoice;
-    
-    document.getElementById('speakerName').innerText = name;
-    document.getElementById('subText').innerText = text;
-    document.getElementById('cutsceneOverlay').style.display = 'block';
-    
-    utter.onend = () => {
-      document.getElementById('cutsceneOverlay').style.display = 'none';
-      Cutscene.next();
-    };
-    window.speechSynthesis.speak(utter);
-  },
   sfx: {
-    step: () => AudioEng.playNoise(0.1, 0.1),
-    hit: () => AudioEng.playTone(150, 'sawtooth', 0.1, 0.2),
-    shoot: () => { AudioEng.playNoise(0.2, 0.4); AudioEng.playTone(100, 'square', 0.1, 0.3); },
-    build: () => AudioEng.playTone(400, 'sine', 0.1, 0.1),
-    heart: () => AudioEng.playTone(60, 'sine', 0.15, 0.3)
+    step: () => AudioEng.playNoise(0.08, 0.1),
+    hit: () => { AudioEng.playNoise(0.1, 0.2); AudioEng.playBlip(100, 0.1); },
+    shoot: () => { AudioEng.playNoise(0.2, 0.4); AudioEng.playBlip(80, 0.15); },
+    build: () => AudioEng.playBlip(400, 0.1),
+    heart: () => {
+      if (AudioEng.muted || !AudioEng.ctx) return;
+      const osc = AudioEng.ctx.createOscillator();
+      const gain = AudioEng.ctx.createGain();
+      osc.frequency.setValueAtTime(60, AudioEng.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(40, AudioEng.ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.3, AudioEng.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, AudioEng.ctx.currentTime + 0.15);
+      osc.connect(gain); gain.connect(AudioEng.ctx.destination);
+      osc.start(); osc.stop(AudioEng.ctx.currentTime + 0.2);
+    }
+  },
+  startAmbience: function() {
+    // Dark drone
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 55; // Low A
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 200;
+    gain.gain.value = 0.03;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
   }
 };
 
 // ==========================================
-// 4. TEXTURE GENERATION (Procedural)
+// 3. TEXTURE GENERATION
 // ==========================================
 const TexGen = {
   textures: {},
   init: function() {
-    const createTex = (id, color, noiseAmt, pattern) => {
+    const create = (id, color, noiseAmt, pattern) => {
       const c = document.createElement('canvas');
       c.width = 64; c.height = 64;
       const ctx = c.getContext('2d');
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 64, 64);
-      
-      // Add noise
       const imgData = ctx.getImageData(0, 0, 64, 64);
       for (let i = 0; i < imgData.data.length; i += 4) {
-        const noise = (Math.random() - 0.5) * noiseAmt;
-        imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + noise));
-        imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + noise));
-        imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + noise));
+        const n = (Math.random() - 0.5) * noiseAmt;
+        imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
+        imgData.data[i+1] = Math.max(0, Math.min(255, imgData.data[i+1] + n));
+        imgData.data[i+2] = Math.max(0, Math.min(255, imgData.data[i+2] + n));
       }
       ctx.putImageData(imgData, 0, 0);
-      
-      // Add patterns
-      if (pattern === 'brick') {
-        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-        ctx.lineWidth = 2;
-        for(let y=0; y<64; y+=16) {
-          ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(64,y); ctx.stroke();
-          for(let x=0; x<64; x+=16) {
-            ctx.beginPath(); ctx.moveTo(x + (y%32===0?0:8), y); ctx.lineTo(x + (y%32===0?0:8), y+16); ctx.stroke();
-          }
-        }
-      } else if (pattern === 'wood') {
+      if (pattern === 'wood') {
         ctx.strokeStyle = 'rgba(0,0,0,0.2)';
-        for(let i=0; i<10; i++) { ctx.beginPath(); ctx.moveTo(Math.random()*64, 0); ctx.lineTo(Math.random()*64, 64); ctx.stroke(); }
-      } else if (pattern === 'window') {
-        ctx.fillStyle = '#87CEEB'; ctx.fillRect(8,8,48,48);
-        ctx.strokeStyle = '#333'; ctx.lineWidth = 4; ctx.strokeRect(8,8,48,48);
-        ctx.beginPath(); ctx.moveTo(32,8); ctx.lineTo(32,56); ctx.moveTo(8,32); ctx.lineTo(56,32); ctx.stroke();
+        for(let i=0; i<8; i++) { ctx.beginPath(); ctx.moveTo(Math.random()*64, 0); ctx.lineTo(Math.random()*64, 64); ctx.stroke(); }
+      } else if (pattern === 'bus') {
+        ctx.fillStyle = '#cc9900'; ctx.fillRect(0,0,64,64);
+        ctx.fillStyle = '#000'; ctx.fillRect(0, 20, 64, 24); // Window stripe
+      } else if (pattern === 'asphalt') {
+        ctx.fillStyle = '#555'; ctx.fillRect(30, 0, 4, 64); // Road line
       }
       this.textures[id] = ctx.getImageData(0, 0, 64, 64);
     };
-
-    createTex(TEXTURES.TREE, '#2d5a27', 40, 'wood');
-    createTex(TEXTURES.ROCK, '#666', 50, '');
-    createTex(TEXTURES.WALL_WOOD, '#8b5a2b', 30, 'wood');
-    createTex(TEXTURES.WALL_STONE, '#777', 40, 'brick');
-    createTex(TEXTURES.WALL_METAL, '#556', 20, '');
-    createTex(TEXTURES.FLOOR_GRASS, '#3a6b35', 30, '');
-    createTex(TEXTURES.FLOOR_ASPHALT, '#333', 20, '');
-    createTex(TEXTURES.FLOOR_WOOD, '#a07040', 30, 'wood');
-    createTex(TEXTURES.DOOR, '#654321', 30, 'wood');
-    createTex(TEXTURES.WINDOW, '#444', 10, 'window');
-    createTex(TEXTURES.BUS_WALL, '#cc9900', 20, '');
-    createTex(TEXTURES.BUS_WINDOW, '#444', 10, 'window');
-    createTex(TEXTURES.GENERATOR, '#444', 30, 'brick');
-    createTex(TEXTURES.WIRE, '#222', 10, '');
-    createTex(TEXTURES.LIGHT, '#ffffaa', 10, '');
-    createTex(TEXTURES.FENCE, '#654321', 30, 'wood');
-    createTex(TEXTURES.PAINT_RED, '#8a2be2', 20, ''); // Using purple-ish for distinct red paint in low res
-    createTex(TEXTURES.PAINT_BLUE, '#2b4a8a', 20, '');
+    create(TEX.GRASS, '#3a6b35', 40, '');
+    create(TEX.ASPHALT, '#333', 20, 'asphalt');
+    create(TEX.TREE, '#2d5a27', 50, 'wood');
+    create(TEX.ROCK, '#666', 60, '');
+    create(TEX.WOOD_WALL, '#8b5a2b', 30, 'wood');
+    create(TEX.DOOR, '#654321', 30, 'wood');
+    create(TEX.BUS_WALL, '#cc9900', 20, 'bus');
+    create(TEX.BUS_FLOOR, '#444', 20, '');
   }
 };
 
 // ==========================================
-// 5. WORLD GENERATION
+// 4. WORLD & ENTITIES
 // ==========================================
 const World = {
   init: function() {
-    State.map = new Array(MAP_SIZE * MAP_SIZE).fill(TEXTURES.EMPTY);
-    
-    // Generate Road (Asphalt)
+    State.map = new Array(MAP_SIZE * MAP_SIZE).fill(TEX.GRASS);
+    // Road
     for (let y = 0; y < MAP_SIZE; y++) {
-      for (let x = 120; x < 136; x++) {
-        State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_ASPHALT;
-      }
+      for (let x = 60; x < 68; x++) State.map[y * MAP_SIZE + x] = TEX.ASPHALT;
     }
-    
-    // Generate Forest & Rocks
+    // Forest & Rocks
     for (let y = 0; y < MAP_SIZE; y++) {
       for (let x = 0; x < MAP_SIZE; x++) {
-        if (State.map[y * MAP_SIZE + x] === TEXTURES.EMPTY) {
-          if (Math.random() < 0.15) State.map[y * MAP_SIZE + x] = TEXTURES.TREE;
-          else if (Math.random() < 0.02) State.map[y * MAP_SIZE + x] = TEXTURES.ROCK;
-          else State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_GRASS;
+        if (State.map[y * MAP_SIZE + x] === TEX.GRASS) {
+          if (Math.random() < 0.12) State.map[y * MAP_SIZE + x] = TEX.TREE;
+          else if (Math.random() < 0.02) State.map[y * MAP_SIZE + x] = TEX.ROCK;
         }
       }
     }
-
-    // Place Bus at start (x: 124-132, y: 110-120)
-    for(let y=110; y<120; y++) {
-      for(let x=124; x<132; x++) {
-        if (x===124 || x===131 || y===110 || y===119) {
-          State.map[y * MAP_SIZE + x] = (y===115 && x===131) ? TEXTURES.DOOR : TEXTURES.BUS_WALL;
+    // Bus (Static structure at start)
+    for(let y=50; y<60; y++) {
+      for(let x=55; x<63; x++) {
+        if (x===55 || x===62 || y===50 || y===59) {
+          State.map[y * MAP_SIZE + x] = (y===55 && x===62) ? TEX.DOOR : TEX.BUS_WALL;
         } else {
-          State.map[y * MAP_SIZE + x] = TEXTURES.FLOOR_WOOD;
+          State.map[y * MAP_SIZE + x] = TEX.BUS_FLOOR;
         }
       }
     }
-
-    // Place initial entities
-    State.entities.push({ type: 'zombie', x: 100, y: 100, hp: 30, state: 'idle' });
-    State.entities.push({ type: 'zombie', x: 140, y: 130, hp: 30, state: 'idle' });
-    State.entities.push({ type: 'item', itemType: ITEMS.WOOD, x: 126, y: 115, amount: 5 });
-    State.entities.push({ type: 'item', itemType: ITEMS.MEDKIT, x: 110, y: 110, amount: 1 });
+    // Entities
+    State.entities = [
+      { type: 'zombie', x: 40, y: 40, hp: 30 },
+      { type: 'zombie', x: 80, y: 70, hp: 30 },
+      { type: 'item', itemType: 'medkit', x: 45, y: 45, amount: 1 }, // Crawl target
+      { type: 'item', itemType: 'wood', x: 58, y: 55, amount: 5 }
+    ];
   },
   get: function(x, y) {
-    if (x < 0 || x >= MAP_SIZE || y < 0 || y >= MAP_SIZE) return TEXTURES.WALL_STONE;
+    if (x < 0 || x >= MAP_SIZE || y < 0 || y >= MAP_SIZE) return TEX.ROCK;
     return State.map[Math.floor(y) * MAP_SIZE + Math.floor(x)];
   },
   set: function(x, y, val) {
@@ -387,64 +382,54 @@ const World = {
 };
 
 // ==========================================
-// 6. RAYCASTING ENGINE
+// 5. RAYCASTING ENGINE
 // ==========================================
 const Raycaster = {
-  canvas: null,
-  ctx: null,
-  zBuffer: new Array(SCREEN_W).fill(0),
-  
+  canvas: null, ctx: null, zBuffer: new Array(SCREEN_W).fill(0),
   init: function() {
     this.canvas = document.getElementById('gameCanvas');
     this.canvas.width = SCREEN_W;
     this.canvas.height = SCREEN_H;
     this.ctx = this.canvas.getContext('2d', { alpha: false });
   },
-  
   render: function() {
     const ctx = this.ctx;
     const p = State.player;
     
-    // Clear background (Ceiling/Floor gradient based on time)
-    const brightness = Math.max(0.1, Math.sin((State.time / 1440) * Math.PI));
-    ctx.fillStyle = `rgb(${20*brightness}, ${20*brightness}, ${40*brightness})`;
+    // Sky & Floor (Time-based brightness)
+    const brightness = Math.max(0.2, Math.sin((State.time / 1440) * Math.PI));
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, SCREEN_H/2);
+    skyGrad.addColorStop(0, `rgb(${10*brightness}, ${10*brightness}, ${30*brightness})`);
+    skyGrad.addColorStop(1, `rgb(${40*brightness}, ${20*brightness}, ${10*brightness})`);
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, SCREEN_W, SCREEN_H / 2);
-    ctx.fillStyle = `rgb(${30*brightness}, ${40*brightness}, ${20*brightness})`;
+    
+    const floorGrad = ctx.createLinearGradient(0, SCREEN_H/2, 0, SCREEN_H);
+    floorGrad.addColorStop(0, `rgb(${20*brightness}, ${30*brightness}, ${10*brightness})`);
+    floorGrad.addColorStop(1, `rgb(${10*brightness}, ${15*brightness}, ${5*brightness})`);
+    ctx.fillStyle = floorGrad;
     ctx.fillRect(0, SCREEN_H / 2, SCREEN_W, SCREEN_H / 2);
 
-    // Raycasting
+    // Raycast Walls
     for (let x = 0; x < SCREEN_W; x++) {
       const cameraX = 2 * x / SCREEN_W - 1;
       const rayDirX = Math.cos(p.dir) + p.planeX * cameraX;
       const rayDirY = Math.sin(p.dir) + p.planeY * cameraX;
       
-      let mapX = Math.floor(p.x);
-      let mapY = Math.floor(p.y);
-      
-      const deltaDistX = Math.abs(1 / rayDirX);
-      const deltaDistY = Math.abs(1 / rayDirY);
-      
-      let stepX, stepY;
-      let sideDistX, sideDistY;
+      let mapX = Math.floor(p.x), mapY = Math.floor(p.y);
+      const deltaDistX = Math.abs(1 / rayDirX), deltaDistY = Math.abs(1 / rayDirY);
+      let stepX, stepY, sideDistX, sideDistY;
       
       if (rayDirX < 0) { stepX = -1; sideDistX = (p.x - mapX) * deltaDistX; }
       else { stepX = 1; sideDistX = (mapX + 1.0 - p.x) * deltaDistX; }
-      
       if (rayDirY < 0) { stepY = -1; sideDistY = (p.y - mapY) * deltaDistY; }
       else { stepY = 1; sideDistY = (mapY + 1.0 - p.y) * deltaDistY; }
       
       let hit = 0, side = 0;
       while (hit === 0) {
-        if (sideDistX < sideDistY) {
-          sideDistX += deltaDistX;
-          mapX += stepX;
-          side = 0;
-        } else {
-          sideDistY += deltaDistY;
-          mapY += stepY;
-          side = 1;
-        }
-        if (World.get(mapX, mapY) > TEXTURES.FLOOR_ASPHALT) hit = 1;
+        if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
+        else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
+        if (World.get(mapX, mapY) > TEX.ASPHALT) hit = 1;
       }
       
       const perpWallDist = (side === 0) ? (mapX - p.x + (1 - stepX) / 2) / rayDirX : (mapY - p.y + (1 - stepY) / 2) / rayDirY;
@@ -454,707 +439,548 @@ const Raycaster = {
       const drawStart = Math.max(0, -lineHeight / 2 + SCREEN_H / 2 + (p.height * 100));
       const drawEnd = Math.min(SCREEN_H - 1, lineHeight / 2 + SCREEN_H / 2 + (p.height * 100));
       
-      // Texture mapping
       const texNum = World.get(mapX, mapY);
-      let wallX;
-      if (side === 0) wallX = p.y + perpWallDist * rayDirY;
-      else wallX = p.x + perpWallDist * rayDirX;
+      let wallX = (side === 0) ? p.y + perpWallDist * rayDirY : p.x + perpWallDist * rayDirX;
       wallX -= Math.floor(wallX);
-      
       let texX = Math.floor(wallX * 64);
       if (side === 0 && rayDirX > 0) texX = 64 - texX - 1;
       if (side === 1 && rayDirY < 0) texX = 64 - texX - 1;
       
-      // Draw textured strip
       if (TexGen.textures[texNum]) {
-        const tex = TexGen.textures[texNum];
-        // Simple optimization: drawImage slice
+        // Draw texture slice
+        ctx.drawImage(this.getTexCanvas(texNum), texX, 0, 1, 64, x, drawStart, 1, drawEnd - drawStart);
+        // Shading
         const shade = side === 1 ? 0.7 : 1.0;
-        const fog = Math.min(1, perpWallDist / MAX_DEPTH);
-        
-        ctx.globalAlpha = 1 - fog;
-        ctx.drawImage(
-          this.createTextureCanvas(tex),
-          texX, 0, 1, 64,
-          x, drawStart, 1, drawEnd - drawStart
-        );
-        
-        // Apply darkness/shade
-        if (shade < 1.0 || brightness < 0.5) {
-          ctx.fillStyle = `rgba(0,0,0,${1 - (shade * brightness)})`;
-          ctx.fillRect(x, drawStart, 1, drawEnd - drawStart);
-        }
-        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = `rgba(0,0,0,${1 - (shade * brightness)})`;
+        ctx.fillRect(x, drawStart, 1, drawEnd - drawStart);
       }
     }
     
-    // Render Entities (Sprites)
     this.renderSprites(brightness);
-    
-    // Render Viewmodel (Hands/Weapon)
     this.renderViewmodel();
   },
-  
-  createTextureCanvas: function(imgData) {
-    // Cache this in a real engine, but for single file simplicity, we recreate or use a static cache
-    if (!this.texCanvases) this.texCanvases = {};
-    const key = imgData.data[0]; // rough hash
-    if (!this.texCanvases[key]) {
+  getTexCanvas: function(id) {
+    if (!this.cache) this.cache = {};
+    if (!this.cache[id]) {
       const c = document.createElement('canvas');
       c.width = 64; c.height = 64;
-      c.getContext('2d').putImageData(imgData, 0, 0);
-      this.texCanvases[key] = c;
+      c.getContext('2d').putImageData(TexGen.textures[id], 0, 0);
+      this.cache[id] = c;
     }
-    return this.texCanvases[key];
+    return this.cache[id];
   },
-  
   renderSprites: function(brightness) {
     const p = State.player;
-    // Sort entities by distance
-    const sorted = State.entities.map(e => {
-      return { ...e, dist: ((p.x - e.x)**2 + (p.y - e.y)**2) };
-    }).sort((a, b) => b.dist - a.dist);
+    const sorted = State.entities.map(e => ({...e, dist: ((p.x - e.x)**2 + (p.y - e.y)**2)})).sort((a, b) => b.dist - a.dist);
     
     for (const e of sorted) {
-      if (e.dist > MAX_DEPTH**2) continue;
-      
-      const spriteX = e.x - p.x;
-      const spriteY = e.y - p.y;
-      
+      if (e.dist > 144) continue; // Max render distance
+      const spriteX = e.x - p.x, spriteY = e.y - p.y;
       const invDet = 1.0 / (p.planeX * Math.sin(p.dir) - Math.cos(p.dir) * p.planeY);
       const transformX = invDet * (Math.sin(p.dir) * spriteX - Math.cos(p.dir) * spriteY);
       const transformY = invDet * (-p.planeY * spriteX + p.planeX * spriteY);
-      
-      if (transformY <= 0) continue; // Behind player
+      if (transformY <= 0) continue;
       
       const spriteScreenX = Math.floor((SCREEN_W / 2) * (1 + transformX / transformY));
       const spriteHeight = Math.abs(Math.floor(SCREEN_H / transformY));
       const spriteWidth = Math.abs(Math.floor(SCREEN_H / transformY));
-      
       const drawStartY = Math.max(0, -spriteHeight / 2 + SCREEN_H / 2 + (p.height * 100));
       const drawEndY = Math.min(SCREEN_H - 1, spriteHeight / 2 + SCREEN_H / 2 + (p.height * 100));
       const drawStartX = Math.max(0, -spriteWidth / 2 + spriteScreenX);
       const drawEndX = Math.min(SCREEN_W - 1, spriteWidth / 2 + spriteScreenX);
       
-      // Simple sprite drawing (colored rectangles for performance)
       if (e.type === 'zombie') {
-        this.ctx.fillStyle = `rgba(50, 100, 50, ${1 - Math.sqrt(e.dist)/MAX_DEPTH})`;
+        this.ctx.fillStyle = `rgba(40, 80, 40, ${1 - Math.sqrt(e.dist)/12})`;
         this.ctx.fillRect(drawStartX, drawStartY, drawEndX - drawStartX, drawEndY - drawStartY);
         // Eyes
         this.ctx.fillStyle = '#f00';
-        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.3, drawStartY + (drawEndY-drawStartY)*0.2, 4, 4);
-        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.6, drawStartY + (drawEndY-drawStartY)*0.2, 4, 4);
+        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.3, drawStartY + (drawEndY-drawStartY)*0.2, 3, 3);
+        this.ctx.fillRect(drawStartX + (drawEndX-drawStartX)*0.6, drawStartY + (drawEndY-drawStartY)*0.2, 3, 3);
       } else if (e.type === 'item') {
-        this.ctx.fillStyle = '#ff0';
-        this.ctx.fillRect(drawStartX + 10, drawEndY - 20, drawEndX - drawStartX - 20, 10);
+        this.ctx.fillStyle = e.itemType === 'medkit' ? '#f00' : '#8b5a2b';
+        this.ctx.fillRect(drawStartX + 10, drawEndY - 15, drawEndX - drawStartX - 20, 10);
       }
     }
   },
-  
   renderViewmodel: function() {
     const ctx = this.ctx;
     const time = Date.now() / 200;
-    const bob = Math.sin(time) * 5;
+    const bob = Math.sin(time) * 4;
     const equip = State.player.equipped;
     
     ctx.save();
-    ctx.translate(SCREEN_W / 2 + 60, SCREEN_H - 20 + bob);
+    ctx.translate(SCREEN_W / 2 + 50, SCREEN_H - 10 + bob);
+    if (State.isAttacking) ctx.rotate(-0.4);
     
     if (equip === 'fists') {
-      ctx.fillStyle = '#dcb';
-      ctx.fillRect(-20, -40, 40, 60); // Hand
-    } else if (equip === ITEMS.AXE) {
-      ctx.fillStyle = '#8b5a2b';
-      ctx.fillRect(-5, -80, 10, 80); // Handle
-      ctx.fillStyle = '#888';
-      ctx.beginPath(); ctx.moveTo(-5, -80); ctx.lineTo(-25, -70); ctx.lineTo(-25, -50); ctx.lineTo(-5, -60); ctx.fill();
-    } else if (equip === ITEMS.GUN) {
-      ctx.fillStyle = '#333';
-      ctx.fillRect(-10, -30, 20, 40); // Grip
-      ctx.fillRect(-8, -60, 16, 30); // Barrel
-    } else if (equip === ITEMS.HAMMER) {
-      ctx.fillStyle = '#8b5a2b';
-      ctx.fillRect(-5, -70, 10, 70);
-      ctx.fillStyle = '#666';
-      ctx.fillRect(-15, -80, 30, 15);
+      ctx.fillStyle = '#dcb'; ctx.fillRect(-15, -30, 30, 40);
+    } else if (equip === 'axe') {
+      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(-4, -60, 8, 60);
+      ctx.fillStyle = '#888'; ctx.beginPath(); ctx.moveTo(-4, -60); ctx.lineTo(-20, -50); ctx.lineTo(-20, -35); ctx.lineTo(-4, -45); ctx.fill();
+    } else if (equip === 'gun') {
+      ctx.fillStyle = '#333'; ctx.fillRect(-8, -25, 16, 35); ctx.fillRect(-6, -50, 12, 25);
+    } else if (equip === 'brush') {
+      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(-3, -50, 6, 50);
+      ctx.fillStyle = '#d32f2f'; ctx.fillRect(-8, -60, 16, 15);
     }
-    
-    // Animation for swinging
-    if (State.isAttacking) {
-      ctx.rotate(-0.5);
-      ctx.translate(-20, 20);
-    }
-    
     ctx.restore();
   }
 };
 
 // ==========================================
-// 7. INPUT & CONTROLS
+// 6. INPUT & CONTROLS
 // ==========================================
 const Input = {
   keys: {},
-  touch: { left: { x: 0, y: 0, active: false }, right: { x: 0, y: 0, active: false, lastX: 0 } },
-  
+  touch: { left: { x: 0, y: 0, active: false }, right: { active: false, lastX: 0 } },
   init: function() {
     window.addEventListener('keydown', e => this.keys[e.code] = true);
     window.addEventListener('keyup', e => this.keys[e.code] = false);
     
-    // Touch Joystick (Left)
     const stick = document.getElementById('stickLeft');
     const knob = document.getElementById('knobLeft');
     
-    stick.addEventListener('touchstart', e => {
-      e.preventDefault();
-      this.touch.left.active = true;
-      this.updateJoystick(e.touches[0], stick, knob, 'left');
-    }, {passive: false});
+    stick.addEventListener('touchstart', e => { e.preventDefault(); this.touch.left.active = true; this.updateJoy(e.touches[0], stick, knob); }, {passive: false});
+    stick.addEventListener('touchmove', e => { e.preventDefault(); if (this.touch.left.active) this.updateJoy(e.touches[0], stick, knob); }, {passive: false});
+    stick.addEventListener('touchend', e => { e.preventDefault(); this.touch.left.active = false; this.touch.left.x = 0; this.touch.left.y = 0; knob.style.transform = `translate(0px, 0px)`; });
     
-    stick.addEventListener('touchmove', e => {
-      e.preventDefault();
-      if (this.touch.left.active) this.updateJoystick(e.touches[0], stick, knob, 'left');
-    }, {passive: false});
-    
-    stick.addEventListener('touchend', e => {
-      e.preventDefault();
-      this.touch.left.active = false;
-      this.touch.left.x = 0; this.touch.left.y = 0;
-      knob.style.transform = `translate(0px, 0px)`;
-    });
-    
-    // Touch Look (Right half of screen)
     document.addEventListener('touchstart', e => {
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
-        if (t.clientX > window.innerWidth / 2 && t.target.id !== 'btnAction' && t.target.id !== 'btnInteract' && t.target.id !== 'btnJump') {
-          this.touch.right.active = true;
-          this.touch.right.lastX = t.clientX;
+        if (t.clientX > window.innerWidth / 2 && !t.target.classList.contains('action-btn')) {
+          this.touch.right.active = true; this.touch.right.lastX = t.clientX;
         }
       }
     });
-    
     document.addEventListener('touchmove', e => {
       for (let i = 0; i < e.touches.length; i++) {
         const t = e.touches[i];
         if (this.touch.right.active && t.clientX > window.innerWidth / 2) {
-          const deltaX = t.clientX - this.touch.right.lastX;
-          State.player.dir += deltaX * 0.005;
+          State.player.dir += (t.clientX - this.touch.right.lastX) * 0.005;
           this.touch.right.lastX = t.clientX;
         }
       }
     });
-    
     document.addEventListener('touchend', () => { this.touch.right.active = false; });
     
-    // Buttons
     document.getElementById('btnAction').addEventListener('touchstart', (e) => { e.preventDefault(); Game.action(); });
     document.getElementById('btnInteract').addEventListener('touchstart', (e) => { e.preventDefault(); Game.interact(); });
-    document.getElementById('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); Game.jump(); });
+    document.getElementById('btnBuild').addEventListener('touchstart', (e) => { e.preventDefault(); Game.toggleBuild(); });
+    
+    // Double tap right for craft
+    let lastTap = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = new Date().getTime();
+      if (now - lastTap < 300 && e.changedTouches[0].clientX > window.innerWidth / 2) UI.toggleCraft();
+      lastTap = now;
+    });
   },
-  
-  updateJoystick: function(touch, zone, knob, side) {
+  updateJoy: function(touch, zone, knob) {
     const rect = zone.getBoundingClientRect();
-    const centerX = rect.left + rect.width / 2;
-    const centerY = rect.top + rect.height / 2;
-    let dx = touch.clientX - centerX;
-    let dy = touch.clientY - centerY;
-    const dist = Math.sqrt(dx*dx + dy*dy);
-    const maxDist = rect.width / 2;
-    
-    if (dist > maxDist) {
-      dx = (dx / dist) * maxDist;
-      dy = (dy / dist) * maxDist;
-    }
-    
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    let dx = touch.clientX - cx, dy = touch.clientY - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy), max = rect.width / 2;
+    if (dist > max) { dx = (dx/dist)*max; dy = (dy/dist)*max; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    this.touch[side].x = dx / maxDist;
-    this.touch[side].y = dy / maxDist;
-  },
-  
-  update: function() {
-    const p = State.player;
-    if (State.screen !== 'PLAY') return;
-    
-    let moveSpeed = 0.05;
-    if (p.driving) moveSpeed = 0.15;
-    
-    let dx = 0, dy = 0;
-    
-    // Keyboard
-    if (this.keys['KeyW']) dy = -1;
-    if (this.keys['KeyS']) dy = 1;
-    if (this.keys['KeyA']) dx = -1;
-    if (this.keys['KeyD']) dx = 1;
-    if (this.keys['ArrowLeft']) p.dir -= 0.05;
-    if (this.keys['ArrowRight']) p.dir += 0.05;
-    
-    // Touch
-    if (this.touch.left.active) {
-      dx = this.touch.left.x;
-      dy = this.touch.left.y;
-    }
-    
-    // Apply movement
-    if (dx !== 0 || dy !== 0) {
-      const newX = p.x + (Math.cos(p.dir) * dy + Math.cos(p.dir + Math.PI/2) * dx) * moveSpeed;
-      const newY = p.y + (Math.sin(p.dir) * dy + Math.sin(p.dir + Math.PI/2) * dx) * moveSpeed;
-      
-      // Collision
-      if (World.get(newX, p.y) <= TEXTURES.FLOOR_ASPHALT) p.x = newX;
-      if (World.get(p.x, newY) <= TEXTURES.FLOOR_ASPHALT) p.y = newY;
-      
-      // Footstep sound
-      if (Math.random() < 0.1) AudioEng.sfx.step();
-    }
-    
-    // Crawl logic
-    if (State.crawlTarget) {
-      const dist = Math.sqrt((p.x - State.crawlTarget.x)**2 + (p.y - State.crawlTarget.y)**2);
-      if (dist > 0.5) {
-        p.height = 0.2; // Low camera
-        const angle = Math.atan2(State.crawlTarget.y - p.y, State.crawlTarget.x - p.x);
-        p.x += Math.cos(angle) * 0.02;
-        p.y += Math.sin(angle) * 0.02;
-        p.dir = angle;
-        document.getElementById('vignette').style.opacity = 0.8;
-        if (Math.random() < 0.05) AudioEng.sfx.heart();
-      } else {
-        State.crawlTarget = null;
-        Cutscene.triggerHealing();
-      }
-    }
+    this.touch.left.x = dx / max; this.touch.left.y = dy / max;
   }
 };
 
 // ==========================================
-// 8. GAME LOGIC & SYSTEMS
+// 7. CUTSCENE & TYPEWRITER
 // ==========================================
-const Game = {
-  start: function() {
-    AudioEng.init();
-    document.getElementById('mainMenu').style.display = 'none';
-    document.getElementById('hud').classList.add('active');
-    document.getElementById('touchControls').classList.add('active');
-    State.screen = 'PLAY';
-    World.init();
-    Cutscene.startIntro();
-    Game.loop();
+const Cutscene = {
+  async typeText(text, speaker, freq) {
+    document.getElementById('cinematicBars').style.display = 'block';
+    document.getElementById('subtitleSpeaker').innerText = speaker;
+    document.getElementById('subtitleText').innerText = '';
+    for (let char of text) {
+      document.getElementById('subtitleText').innerText += char;
+      AudioEng.playBlip(freq);
+      await new Promise(r => setTimeout(r, 45));
+    }
+    await new Promise(r => setTimeout(r, 1500));
+    document.getElementById('cinematicBars').style.display = 'none';
   },
-  
-  skipIntro: function() {
-    AudioEng.init();
-    document.getElementById('mainMenu').style.display = 'none';
-    document.getElementById('hud').classList.add('active');
-    document.getElementById('touchControls').classList.add('active');
-    State.screen = 'PLAY';
-    World.init();
-    State.player.x = 128; State.player.y = 125;
-    Game.loop();
-  },
-  
-  load: function() {
-    const saved = localStorage.getItem('zombieSurvivalSave');
-    if (saved) {
-      const data = JSON.parse(saved);
-      Object.assign(State.player, data.player);
-      State.map = data.map;
-      State.time = data.time;
-      Game.start();
+  drawScene: function(type) {
+    const ctx = Raycaster.ctx;
+    ctx.fillStyle = '#050510'; ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+    // Trees
+    ctx.fillStyle = '#0a0a0a';
+    for(let i=0; i<10; i++) {
+      ctx.beginPath(); ctx.moveTo(i*40, SCREEN_H); ctx.lineTo(i*40+20, SCREEN_H-80); ctx.lineTo(i*40+40, SCREEN_H); ctx.fill();
+    }
+    // Campfire
+    const flicker = Math.random() * 10;
+    ctx.fillStyle = `rgba(255, 100, 0, ${0.3 + Math.random()*0.2})`;
+    ctx.beginPath(); ctx.arc(SCREEN_W/2, SCREEN_H-40, 40 + flicker, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffaa00';
+    ctx.beginPath(); ctx.arc(SCREEN_W/2, SCREEN_H-30, 15, 0, Math.PI*2); ctx.fill();
+    
+    if (type === 'intro') {
+      // Silhouettes
+      ctx.fillStyle = '#000';
+      ctx.fillRect(SCREEN_W/2 - 60, SCREEN_H-90, 20, 50); // Friend
+      ctx.fillRect(SCREEN_W/2 + 40, SCREEN_H-100, 30, 60); // Bandit
+      ctx.fillRect(SCREEN_W/2 - 10, SCREEN_H-80, 20, 40); // Hero
+    } else if (type === 'shot') {
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,SCREEN_W,SCREEN_H); // Flash
     }
   },
-  
-  save: function() {
-    const data = {
-      player: State.player,
-      map: State.map,
-      time: State.time
-    };
-    localStorage.setItem('zombieSurvivalSave', JSON.stringify(data));
-    Game.notify('Игра сохранена');
+  async runPrologue() {
+    State.screen = 'CUTSCENE_1';
+    Raycaster.render = () => this.drawScene('intro');
+    await this.typeText('Мы должны были добраться до города. Но они нашли нас...', 'Друг', 500);
+    await this.typeText('Эй ты! Думаешь, выживешь здесь? Эта дорога теперь наша.', 'Главарь бандитов', 150);
+    this.drawScene('shot');
+    AudioEng.sfx.shoot();
+    await new Promise(r => setTimeout(r, 300));
+    await this.typeText('Ааагх!.. (Вы ранены в живот)', 'Главный герой', 300);
+    
+    State.player.hp = 15;
+    State.player.height = 0.2; // Crawl
+    State.crawlTarget = { x: 45, y: 45 }; // Medkit
+    State.screen = 'CRAWL';
+    Raycaster.render = Raycaster.render.bind(Raycaster); // Restore
+    Game.notify('ВЫ РАНЕНЫ! Ползите к аптечке (красный маркер)!');
   },
-  
+  async runHealing() {
+    State.screen = 'CUTSCENE_2';
+    document.getElementById('vignette').style.opacity = 0;
+    await this.typeText('Так... бинт на месте. Боль утихает. Я должен выбраться отсюда.', 'Главный герой', 300);
+    State.player.hp = 100;
+    State.player.height = 0.5;
+    State.screen = 'PLAY';
+    Game.notify('Вы исцелены. Исследуйте мир, стройте и выживайте.');
+  }
+};
+
+// ==========================================
+// 8. GAME LOGIC
+// ==========================================
+const Game = {
+  startNew: function() {
+    AudioEng.init();
+    document.getElementById('mainMenu').style.display = 'none';
+    document.getElementById('hud').classList.add('active');
+    document.getElementById('touchControls').classList.add('active');
+    World.init();
+    State.player.x = 64; State.player.y = 64; State.player.dir = Math.PI;
+    Cutscene.runPrologue();
+    this.loop();
+  },
+  load: function() {
+    const saved = localStorage.getItem('zbs_save');
+    if (!saved) return;
+    const data = JSON.parse(saved);
+    Object.assign(State.player, data.player);
+    State.map = data.map;
+    State.time = data.time;
+    AudioEng.init();
+    document.getElementById('mainMenu').style.display = 'none';
+    document.getElementById('hud').classList.add('active');
+    document.getElementById('touchControls').classList.add('active');
+    State.screen = 'PLAY';
+    this.loop();
+  },
+  save: function() {
+    localStorage.setItem('zbs_save', JSON.stringify({
+      player: State.player, map: State.map, time: State.time
+    }));
+    this.notify('Игра сохранена');
+  },
   action: function() {
-    if (State.screen !== 'PLAY') return;
+    if (State.screen !== 'PLAY' && State.screen !== 'CRAWL') return;
     State.isAttacking = true;
     setTimeout(() => State.isAttacking = false, 200);
     
     const p = State.player;
-    const reach = p.equipped === ITEMS.GUN ? 10 : 2;
+    const reach = p.equipped === 'gun' ? 8 : 1.5;
     
-    // Check entity hit
+    // Entity interaction
     for (let i = State.entities.length - 1; i >= 0; i--) {
       const e = State.entities[i];
       const dist = Math.sqrt((p.x - e.x)**2 + (p.y - e.y)**2);
       if (dist < reach) {
         if (e.type === 'zombie') {
           let dmg = 10;
-          if (p.equipped === ITEMS.AXE) dmg = 25;
-          if (p.equipped === ITEMS.GUN) {
-            if (p.inventory.ammo > 0) {
-              p.inventory.ammo--;
-              dmg = 50;
-              AudioEng.sfx.shoot();
-            } else {
-              Game.notify('Нет патронов!');
-              return;
-            }
-          } else {
-            AudioEng.sfx.hit();
-          }
-          
+          if (p.equipped === 'axe') dmg = 25;
+          if (p.equipped === 'gun') {
+            if (p.inventory.ammo > 0) { p.inventory.ammo--; dmg = 50; AudioEng.sfx.shoot(); }
+            else { this.notify('Нет патронов!'); return; }
+          } else { AudioEng.sfx.hit(); }
           e.hp -= dmg;
           if (e.hp <= 0) {
             State.entities.splice(i, 1);
-            Game.notify('Зомби убит!');
-            // Drop loot
-            State.entities.push({ type: 'item', itemType: ITEMS.CLOTH, x: e.x, y: e.y, amount: 2 });
+            this.notify('Зомби убит!');
+            State.entities.push({ type: 'item', itemType: 'cloth', x: e.x, y: e.y, amount: 2 });
           }
         } else if (e.type === 'item') {
           p.inventory[e.itemType] = (p.inventory[e.itemType] || 0) + e.amount;
           State.entities.splice(i, 1);
-          Game.notify(`Подобрано: ${e.itemType} x${e.amount}`);
+          this.notify(`Подобрано: ${e.itemType} x${e.amount}`);
           AudioEng.sfx.build();
+          // Check crawl completion
+          if (State.screen === 'CRAWL' && e.itemType === 'medkit') Cutscene.runHealing();
         }
         return;
       }
     }
     
-    // Check building hit (Mining/Chopping)
-    if (p.equipped === ITEMS.AXE || p.equipped === ITEMS.HAMMER) {
-      const checkX = Math.floor(p.x + Math.cos(p.dir) * 1.5);
-      const checkY = Math.floor(p.y + Math.sin(p.dir) * 1.5);
-      const tile = World.get(checkX, checkY);
-      
-      if (tile === TEXTURES.TREE) {
-        World.set(checkX, checkY, TEXTURES.FLOOR_GRASS);
-        p.inventory.wood += 3;
-        AudioEng.sfx.hit();
-        Game.notify('+3 Дерева');
-      } else if (tile === TEXTURES.ROCK) {
-        World.set(checkX, checkY, TEXTURES.FLOOR_GRASS);
-        p.inventory.stone += 2;
-        AudioEng.sfx.hit();
-        Game.notify('+2 Камня');
+    // Resource gathering
+    if (p.equipped === 'axe' || p.equipped === 'hammer') {
+      const cx = Math.floor(p.x + Math.cos(p.dir) * 1.5);
+      const cy = Math.floor(p.y + Math.sin(p.dir) * 1.5);
+      const tile = World.get(cx, cy);
+      if (tile === TEX.TREE) {
+        World.set(cx, cy, TEX.GRASS); p.inventory.wood += 3; AudioEng.sfx.hit(); this.notify('+3 Дерева');
+      } else if (tile === TEX.ROCK) {
+        World.set(cx, cy, TEX.GRASS); p.inventory.metal += 2; AudioEng.sfx.hit(); this.notify('+2 Металла');
       }
     }
-    
     // Painting
-    if (p.equipped === ITEMS.PAINT_BRUSH && p.inventory.paint_red > 0) {
-      const checkX = Math.floor(p.x + Math.cos(p.dir) * 1.5);
-      const checkY = Math.floor(p.y + Math.sin(p.dir) * 1.5);
-      if (World.get(checkX, checkY) === TEXTURES.WALL_WOOD) {
-        World.set(checkX, checkY, TEXTURES.PAINT_RED);
-        p.inventory.paint_red--;
-        Game.notify('Стена покрашена!');
+    if (p.equipped === 'brush' && p.inventory.paint_red > 0) {
+      const cx = Math.floor(p.x + Math.cos(p.dir) * 1.5);
+      const cy = Math.floor(p.y + Math.sin(p.dir) * 1.5);
+      if (World.get(cx, cy) === TEX.WOOD_WALL) {
+        World.set(cx, cy, TEX.DOOR); // Reusing door tex as red painted for demo
+        p.inventory.paint_red--; this.notify('Стена покрашена!');
       }
     }
-    
     UI.updateHUD();
   },
-  
   interact: function() {
     const p = State.player;
-    // Check bus entry
-    if (Math.abs(p.x - 128) < 2 && Math.abs(p.y - 115) < 2) {
-      p.inBus = !p.inBus;
-      if (p.inBus) {
-        p.x = 128; p.y = 115;
-        Game.notify('Вы в автобусе. Нажмите "Вверх" для вождения.');
-      } else {
-        p.x = 128; p.y = 118;
-      }
+    if (Math.abs(p.x - 58) < 2 && Math.abs(p.y - 55) < 2) {
+      this.notify('Вы сели за руль. Двигайтесь вперед для езды.');
+      State.busDriving = true;
     }
   },
-  
-  jump: function() {
-    // For building placement
-    if (State.buildMode) {
-      const p = State.player;
-      const bx = Math.floor(p.x + Math.cos(p.dir) * 2);
-      const by = Math.floor(p.y + Math.sin(p.dir) * 2);
-      
-      if (World.get(bx, by) === TEXTURES.FLOOR_GRASS || World.get(bx, by) === TEXTURES.FLOOR_ASPHALT) {
-        // Check cost
-        const build = BUILDINGS[State.buildIndex];
-        let canBuild = true;
-        for (let res in build.cost) {
-          if ((p.inventory[res] || 0) < build.cost[res]) canBuild = false;
-        }
-        
-        if (canBuild) {
-          for (let res in build.cost) p.inventory[res] -= build.cost[res];
-          World.set(bx, by, build.type);
-          AudioEng.sfx.build();
-          Game.notify('Построено!');
-          UI.updateHUD();
-        } else {
-          Game.notify('Недостаточно ресурсов!');
-        }
-      }
+  toggleBuild: function() {
+    if (State.screen !== 'PLAY') return;
+    State.buildMode = !State.buildMode;
+    this.notify(State.buildMode ? 'Режим стройки: Нажмите "Действие" для установки' : 'Режим стройки выключен');
+  },
+  placeBuild: function() {
+    if (!State.buildMode) return;
+    const p = State.player;
+    const bx = Math.floor(p.x + Math.cos(p.dir) * 2);
+    const by = Math.floor(p.y + Math.sin(p.dir) * 2);
+    const build = BUILDS[State.buildIndex];
+    
+    let canBuild = true;
+    for (let res in build.cost) if ((p.inventory[res] || 0) < build.cost[res]) canBuild = false;
+    
+    if (canBuild && World.get(bx, by) === TEX.GRASS) {
+      for (let res in build.cost) p.inventory[res] -= build.cost[res];
+      World.set(bx, by, build.type);
+      AudioEng.sfx.build(); this.notify('Построено!'); UI.updateHUD();
+    } else {
+      this.notify('Нельзя построить здесь или не хватает ресурсов!');
     }
   },
-  
   notify: function(text) {
     const el = document.getElementById('notify');
-    el.innerText = text;
-    el.style.opacity = 1;
+    el.innerText = text; el.style.opacity = 1;
     setTimeout(() => el.style.opacity = 0, 2000);
   },
-  
   update: function() {
-    Input.update();
+    if (State.screen !== 'PLAY' && State.screen !== 'CRAWL') return;
+    const p = State.player;
+    let moveSpeed = State.busDriving ? 0.15 : (State.screen === 'CRAWL' ? 0.02 : 0.06);
+    let dx = 0, dy = 0;
     
-    // Time progression
-    State.time += 0.1;
-    if (State.time >= 1440) { State.time = 0; State.day++; }
+    if (Input.keys['KeyW']) dy = -1;
+    if (Input.keys['KeyS']) dy = 1;
+    if (Input.keys['KeyA']) dx = -1;
+    if (Input.keys['KeyD']) dx = 1;
+    if (Input.keys['ArrowLeft']) p.dir -= 0.05;
+    if (Input.keys['ArrowRight']) p.dir += 0.05;
     
-    // Hunger/Healing
-    if (State.time % 100 < 0.1) {
-      State.player.hunger -= 1;
-      if (State.player.hunger <= 0) {
-        State.player.hunger = 0;
-        State.player.hp -= 1;
+    if (Input.touch.left.active) { dx = Input.touch.left.x; dy = Input.touch.left.y; }
+    
+    if (dx !== 0 || dy !== 0) {
+      const newX = p.x + (Math.cos(p.dir) * dy + Math.cos(p.dir + Math.PI/2) * dx) * moveSpeed;
+      const newY = p.y + (Math.sin(p.dir) * dy + Math.sin(p.dir + Math.PI/2) * dx) * moveSpeed;
+      if (World.get(newX, p.y) <= TEX.ASPHALT || World.get(newX, p.y) === TEX.BUS_FLOOR) p.x = newX;
+      if (World.get(p.x, newY) <= TEX.ASPHALT || World.get(p.x, newY) === TEX.BUS_FLOOR) p.y = newY;
+      if (Math.random() < 0.15 && State.screen !== 'CRAWL') AudioEng.sfx.step();
+    }
+    
+    // Crawl logic
+    if (State.screen === 'CRAWL' && State.crawlTarget) {
+      const dist = Math.sqrt((p.x - State.crawlTarget.x)**2 + (p.y - State.crawlTarget.y)**2);
+      document.getElementById('vignette').style.opacity = 0.7;
+      if (Math.random() < 0.03) AudioEng.sfx.heart();
+      if (dist < 0.5) {
+        // Auto-pickup medkit handled in action()
       }
-      if (State.player.hp < 100 && State.player.hunger > 50) {
-        State.player.hp += 0.5;
-      }
+    } else {
+      document.getElementById('vignette').style.opacity = 0;
     }
     
     // Zombie AI
     State.entities.forEach(e => {
       if (e.type === 'zombie') {
-        const dist = Math.sqrt((State.player.x - e.x)**2 + (State.player.y - e.y)**2);
-        if (dist < 8 && dist > 0.5) {
-          const angle = Math.atan2(State.player.y - e.y, State.player.x - e.x);
-          const nx = e.x + Math.cos(angle) * 0.02;
-          const ny = e.y + Math.sin(angle) * 0.02;
-          if (World.get(nx, ny) <= TEXTURES.FLOOR_ASPHALT) {
-            e.x = nx; e.y = ny;
-          }
+        const dist = Math.sqrt((p.x - e.x)**2 + (p.y - e.y)**2);
+        if (dist < 6 && dist > 0.5) {
+          const angle = Math.atan2(p.y - e.y, p.x - e.x);
+          const nx = e.x + Math.cos(angle) * 0.025;
+          const ny = e.y + Math.sin(angle) * 0.025;
+          if (World.get(nx, ny) <= TEX.ASPHALT) { e.x = nx; e.y = ny; }
         }
-        if (dist < 0.8 && Math.random() < 0.02) {
-          State.player.hp -= 5;
-          AudioEng.sfx.hit();
-          Game.notify('Вас укусили! -5 HP');
+        if (dist < 0.8 && Math.random() < 0.03) {
+          p.hp -= 5; AudioEng.sfx.hit(); this.notify('Вас укусили! -5 HP');
         }
       }
     });
     
-    if (State.player.hp <= 0) {
-      Game.notify('ВЫ ПОГИБЛИ. Перезагрузите страницу.');
-      State.screen = 'MENU';
+    // Time & Stats
+    State.time += 0.05;
+    if (State.time >= 1440) { State.time = 0; State.day++; }
+    if (Math.floor(State.time) % 100 === 0) {
+      p.hunger -= 1;
+      if (p.hunger <= 0) { p.hunger = 0; p.hp -= 1; }
     }
+    if (p.hp <= 0) { this.notify('ВЫ ПОГИБЛИ. Перезагрузите страницу.'); State.screen = 'MENU'; }
     
     UI.updateHUD();
   },
-  
   loop: function() {
-    if (State.screen === 'PLAY') {
-      Game.update();
+    if (State.screen === 'PLAY' || State.screen === 'CRAWL') {
+      this.update();
       Raycaster.render();
     }
-    requestAnimationFrame(Game.loop);
+    requestAnimationFrame(() => this.loop());
   }
 };
 
 // ==========================================
-// 9. CUTSCENE SYSTEM
-// ==========================================
-const Cutscene = {
-  triggerHealing: function() {
-    State.screen = 'CUTSCENE';
-    document.getElementById('vignette').style.opacity = 0;
-    
-    setTimeout(() => {
-      AudioEng.speak('Так... бинт на месте. Боль утихает. Я должен выбраться отсюда.', 'Главный герой', 0.85, 0.85);
-      State.player.hp = 100;
-      State.player.height = 0.5; // Stand up
-    }, 1000);
-  },
-  
-  next: function() {
-    // Handled by speech onend, but can be used for multi-step
-    if (State.cutsceneStep === 0) {
-      State.cutsceneStep = 1;
-      setTimeout(() => {
-        AudioEng.speak('Эй ты! Думаешь, выживешь здесь? Эта дорога теперь наша. А ты — просто мясо.', 'Главарь бандитов', 0.6, 0.9);
-      }, 500);
-    } else if (State.cutsceneStep === 1) {
-      State.cutsceneStep = 2;
-      setTimeout(() => {
-        AudioEng.sfx.shoot();
-        State.player.hp = 15;
-        Game.notify('ВЫ РАНЕНЫ! Ползите к аптечке!');
-        State.crawlTarget = { x: 110, y: 110 }; // Medkit location
-        State.screen = 'PLAY';
-      }, 1000);
-    }
-  },
-  
-  startIntro: function() {
-    State.screen = 'CUTSCENE';
-    // Simulate 3rd person by just showing text first
-    setTimeout(() => {
-      AudioEng.speak('Мы должны были добраться до города. Но они нашли нас...', 'Друг героя', 1.2, 1.1);
-    }, 1000);
-  }
-};
-
-// ==========================================
-// 10. UI MANAGEMENT
+// 9. UI MANAGEMENT
 // ==========================================
 const UI = {
   updateHUD: function() {
     document.getElementById('hpBar').style.width = State.player.hp + '%';
     document.getElementById('stamBar').style.width = State.player.stamina + '%';
     document.getElementById('hungerBar').style.width = State.player.hunger + '%';
-    
-    const hours = Math.floor(State.time / 60);
-    const mins = Math.floor(State.time % 60);
-    document.getElementById('timeDisplay').innerText = `${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')} | День ${State.day}`;
-    
-    document.getElementById('weaponName').innerText = State.player.equipped === 'fists' ? 'Кулаки' : State.player.equipped;
-    document.getElementById('ammoCount').innerText = State.player.equipped === ITEMS.GUN ? `Патроны: ${State.player.inventory.ammo}` : '';
+    const h = Math.floor(State.time / 60), m = Math.floor(State.time % 60);
+    document.getElementById('timeDisplay').innerText = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')} | День ${State.day}`;
+    document.getElementById('weaponName').innerText = State.player.equipped === 'fists' ? 'Кулаки' : State.player.equipped.toUpperCase();
+    document.getElementById('ammoCount').innerText = State.player.equipped === 'gun' ? `Патроны: ${State.player.inventory.ammo}` : '';
   },
-  
   toggleInv: function() {
     const el = document.getElementById('invMenu');
-    if (el.style.display === 'block') {
-      el.style.display = 'none';
-      State.screen = 'PLAY';
-    } else {
-      el.style.display = 'block';
-      State.screen = 'INV';
-      const list = document.getElementById('invList');
-      list.innerHTML = '';
+    if (el.style.display === 'block') { el.style.display = 'none'; State.screen = 'PLAY'; }
+    else {
+      el.style.display = 'block'; State.screen = 'INV';
+      const list = document.getElementById('invList'); list.innerHTML = '';
       for (let [item, count] of Object.entries(State.player.inventory)) {
         if (count > 0) {
-          const div = document.createElement('div');
-          div.className = 'item-row';
+          const div = document.createElement('div'); div.className = 'item-row';
           div.innerHTML = `<span>${item.toUpperCase()}</span><span>x${count}</span>`;
           div.onclick = () => {
-            if (['axe','hammer','gun','paintbrush'].includes(item) || item === 'fists') {
-              State.player.equipped = item === 'fists' ? 'fists' : item;
-              Game.notify('Экипировано: ' + item);
-            } else if (item === ITEMS.MEDKIT && State.player.hp < 100) {
-              State.player.inventory.medkit--;
-              State.player.hp = Math.min(100, State.player.hp + 50);
-              Game.notify('Здоровье восстановлено');
-            } else if (item === ITEMS.FOOD && State.player.hunger < 100) {
-              State.player.inventory.food--;
-              State.player.hunger = Math.min(100, State.player.hunger + 30);
-              Game.notify('Вы поели');
-            }
-            UI.updateHUD();
-            UI.toggleInv();
+            if (['axe','hammer','gun','brush'].includes(item)) { State.player.equipped = item; this.notify('Экипировано: ' + item); }
+            else if (item === 'medkit' && State.player.hp < 100) { State.player.inventory.medkit--; State.player.hp = Math.min(100, State.player.hp + 50); this.notify('Здоровье восстановлено'); }
+            else if (item === 'food' && State.player.hunger < 100) { State.player.inventory.food--; State.player.hunger = Math.min(100, State.player.hunger + 30); this.notify('Вы поели'); }
+            UI.updateHUD(); UI.toggleInv();
           };
           list.appendChild(div);
         }
       }
-      // Add fists option
-      const fistsDiv = document.createElement('div');
-      fistsDiv.className = 'item-row';
-      fistsDiv.innerHTML = `<span>КУЛАКИ</span><span>Экипировать</span>`;
-      fistsDiv.onclick = () => { State.player.equipped = 'fists'; UI.toggleInv(); };
-      list.appendChild(fistsDiv);
+      const fists = document.createElement('div'); fists.className = 'item-row';
+      fists.innerHTML = `<span>КУЛАКИ</span><span>Экипировать</span>`;
+      fists.onclick = () => { State.player.equipped = 'fists'; UI.toggleInv(); };
+      list.appendChild(fists);
     }
   },
-  
   toggleCraft: function() {
     const el = document.getElementById('craftMenu');
-    if (el.style.display === 'block') {
-      el.style.display = 'none';
-      State.screen = 'PLAY';
-    } else {
-      el.style.display = 'block';
-      State.screen = 'CRAFT';
-      const list = document.getElementById('craftList');
-      list.innerHTML = '';
+    if (el.style.display === 'block') { el.style.display = 'none'; State.screen = 'PLAY'; }
+    else {
+      el.style.display = 'block'; State.screen = 'CRAFT';
+      const list = document.getElementById('craftList'); list.innerHTML = '';
       RECIPES.forEach(r => {
-        const div = document.createElement('div');
-        div.className = 'item-row';
-        let costStr = Object.entries(r.cost).map(([k,v]) => `${k}:${v}`).join(', ');
-        div.innerHTML = `<span>${r.name}</span><span style="font-size:10px;color:#aaa;">${costStr}</span>`;
+        const div = document.createElement('div'); div.className = 'item-row';
+        div.innerHTML = `<span>${r.name}</span><span style="font-size:10px;color:#aaa;">${Object.entries(r.cost).map(([k,v])=>`${k}:${v}`).join(', ')}</span>`;
         div.onclick = () => {
-          let canCraft = true;
-          for (let [res, amt] of Object.entries(r.cost)) {
-            if ((State.player.inventory[res] || 0) < amt) canCraft = false;
-          }
-          if (canCraft) {
+          let can = true;
+          for (let [res, amt] of Object.entries(r.cost)) if ((State.player.inventory[res] || 0) < amt) can = false;
+          if (can) {
             for (let [res, amt] of Object.entries(r.cost)) State.player.inventory[res] -= amt;
             State.player.inventory[r.result] = (State.player.inventory[r.result] || 0) + (r.amount || 1);
-            AudioEng.sfx.build();
-            Game.notify('Скрафчено: ' + r.name);
-            UI.updateHUD();
-          } else {
-            Game.notify('Недостаточно ресурсов!');
-          }
+            AudioEng.sfx.build(); this.notify('Скрафчено: ' + r.name); UI.updateHUD();
+          } else this.notify('Недостаточно ресурсов!');
         };
         list.appendChild(div);
       });
-    }
-  },
-  
-  toggleBuild: function() {
-    const el = document.getElementById('buildMenu');
-    if (el.style.display === 'block') {
-      el.style.display = 'none';
-      State.buildMode = false;
-      State.screen = 'PLAY';
-    } else {
-      el.style.display = 'block';
-      State.screen = 'BUILD';
-      const list = document.getElementById('buildList');
-      list.innerHTML = '';
-      BUILDINGS.forEach((b, idx) => {
-        const div = document.createElement('div');
-        div.className = 'item-row';
-        let costStr = Object.entries(b.cost).map(([k,v]) => `${k}:${v}`).join(', ');
-        div.innerHTML = `<span>${b.name}</span><span style="font-size:10px;color:#aaa;">${costStr}</span>`;
-        div.onclick = () => {
-          State.buildMode = true;
-          State.buildIndex = idx;
-          el.style.display = 'none';
-          State.screen = 'PLAY';
-          Game.notify('Режим стройки: Тапните "Вверх" для установки');
-        };
+      // Build selection
+      const buildHeader = document.createElement('div'); buildHeader.style.color='#fbc02d'; buildHeader.style.marginTop='15px'; buildHeader.innerText = '--- СТРОИТЕЛЬСТВО ---';
+      list.appendChild(buildHeader);
+      BUILDS.forEach((b, idx) => {
+        const div = document.createElement('div'); div.className = 'item-row';
+        div.innerHTML = `<span>${b.name}</span><span style="font-size:10px;color:#aaa;">${Object.entries(b.cost).map(([k,v])=>`${k}:${v}`).join(', ')}</span>`;
+        div.onclick = () => { State.buildIndex = idx; this.notify('Выбрано: ' + b.name + '. Закройте меню и нажмите 🔨'); UI.toggleCraft(); };
         list.appendChild(div);
       });
     }
   }
 };
 
-// Top screen tap for inventory on mobile
+// Top screen tap for inventory
 document.addEventListener('touchstart', (e) => {
-  if (e.touches[0].clientY < 50 && State.screen === 'PLAY') {
-    UI.toggleInv();
-  }
+  if (e.touches[0].clientY < 50 && (State.screen === 'PLAY' || State.screen === 'CRAWL')) UI.toggleInv();
 });
 
-// Double tap right side for crafting
-let lastTap = 0;
-document.addEventListener('touchend', (e) => {
-  const currentTime = new Date().getTime();
-  const tapLength = currentTime - lastTap;
-  if (tapLength < 300 && tapLength > 0 && e.changedTouches[0].clientX > window.innerWidth / 2) {
-    UI.toggleCraft();
-  }
-  lastTap = currentTime;
-});
+// Action button double function (Attack or Build)
+const origAction = Game.action;
+Game.action = function() {
+  if (State.buildMode) Game.placeBuild();
+  else origAction();
+};
 
 // ==========================================
-// 11. INITIALIZATION
+// 10. INITIALIZATION & MENU ANIMATION
 // ==========================================
 window.onload = function() {
   TexGen.init();
   Raycaster.init();
   Input.init();
   
-  // Pre-load voices
-  if (window.speechSynthesis) {
-    window.speechSynthesis.getVoices();
+  // Check save
+  if (localStorage.getItem('zbs_save')) document.getElementById('btnContinue').disabled = false;
+  
+  // Menu background animation
+  const mCanvas = document.getElementById('menuCanvas');
+  mCanvas.width = window.innerWidth; mCanvas.height = window.innerHeight;
+  const mCtx = mCanvas.getContext('2d');
+  let frame = 0;
+  function animateMenu() {
+    if (document.getElementById('mainMenu').style.display === 'none') return;
+    mCtx.fillStyle = '#050510'; mCtx.fillRect(0, 0, mCanvas.width, mCanvas.height);
+    mCtx.fillStyle = '#0a0a0a';
+    for(let i=0; i<15; i++) {
+      mCtx.beginPath(); mCtx.moveTo(i*(mCanvas.width/10), mCanvas.height); 
+      mCtx.lineTo(i*(mCanvas.width/10)+30, mCanvas.height-150); mCtx.lineTo(i*(mCanvas.width/10)+60, mCanvas.height); mCtx.fill();
+    }
+    // Bus silhouette
+    mCtx.fillStyle = '#111'; mCtx.fillRect(mCanvas.width/2 - 100, mCanvas.height - 120, 200, 80);
+    mCtx.fillStyle = '#222'; mCtx.fillRect(mCanvas.width/2 - 90, mCanvas.height - 100, 180, 40);
+    // Campfire
+    const flicker = Math.random() * 15;
+    mCtx.fillStyle = `rgba(255, 80, 0, ${0.2 + Math.random()*0.1})`;
+    mCtx.beginPath(); mCtx.arc(mCanvas.width/2, mCanvas.height - 40, 60 + flicker, 0, Math.PI*2); mCtx.fill();
+    mCtx.fillStyle = '#ffaa00';
+    mCtx.beginPath(); mCtx.arc(mCanvas.width/2, mCanvas.height - 30, 20, 0, Math.PI*2); mCtx.fill();
+    frame++;
+    requestAnimationFrame(animateMenu);
   }
+  animateMenu();
 };
+
+window.addEventListener('resize', () => {
+  const mCanvas = document.getElementById('menuCanvas');
+  mCanvas.width = window.innerWidth; mCanvas.height = window.innerHeight;
+});
 </script>
 </body>
 </html>
